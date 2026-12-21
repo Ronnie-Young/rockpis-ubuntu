@@ -23,6 +23,8 @@
 
 [运行 50719196250](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50719196250) 对应 dab245d。完整构建和静态验证通过。ARM64 回环 SSH 验证了初始密码、三次改密提示、用新密码重连和再次执行初始化时保留新密码。已回读安装清单和启用列表，rockpis-leds 4.0.0 随镜像安装并启用。下载的 XZ 为 87304284 B，SHA256 为 `fc19bb9a215badda91c4d544916108cc4913f92782593cf7bf4d0f81210d2b47`。这版尚无预设菜单。
 
+[运行 50722115294](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50722115294) 对应 434ecde。完整构建和静态验证通过，Actions 仅有一个 87305484 B 的 XZ，实测文件头和 SHA256 均已核对。LED 4.1.0 的八种预设、旧版中文菜单、保存和取消、空闲与并发读写模拟通过。ext4 中的 LED 单元、可执行文件、默认 io 模式和自启链接已回读。这一版使用 `sudo rockpis-leds menu`。4.1.1 起测试通过 rock 账户执行 `sudo -n set-leds`，检查英文菜单和取消行为。
+
 ## 完整镜像关卡
 
 本记录不预填尚未执行的结果。完整构建只上传 XZ，摘要记录提交对应的下载校验值。查看 image 任务中的验证输出、软件清单和服务列表。构建目录保留 output/reports，装配失败时尽量上传诊断信息。LED 4.1 的检查还包括八种预设、CLI、配置持久化、实际 ext4 中的可执行文件与启用链接。完整流程要求 SHA、FAT/ext4、GPT 双份、引导区、内核标志、地址上界、模块、两份 DTB、initramfs、主机密钥清除、公钥初始化重试、服务、SSH、DHCP、btop、LED 模拟、压缩解压比对全部通过。增长测试用临时文件和模拟 sysfs，不写物理设备。完整构建是否成功以实际运行记录为准。静态检查和 ARM64 运行器都不等于实机启动。
@@ -46,7 +48,7 @@
 - [ ] 13. 从新卡读取未缓存数据时绿灯闪，stat 第 3 列增长。
 - [ ] 14. 计数静止后两灯均灭。
 - [ ] 15. 并行读写可同时触发，test 中两灯均能点亮。
-- [ ] 16. 菜单切换八种预设。验证 mode off 重启后仍关灯，mode io 恢复读写分离。检查服务重启、stop、enable、掉电后自启行为与配置一致。
+- [ ] 16. 执行 sudo set-leds 打开英文菜单，切换八种预设。验证 mode off 重启后仍关灯，mode io 恢复读写分离。检查服务重启、stop、enable、掉电后自启行为与配置一致。
 - [ ] 17. 检查 df、lsblk、实际 TF 盘上的 sgdisk -v，备份 GPT 正确且二次启动不重复扩容。
 - [ ] 18. journalctl -b -p warning 和 systemctl --failed 无持续异常。
 - [ ] 19. top 观察空闲消耗与 LED 服务唤醒，无持续日志写入。

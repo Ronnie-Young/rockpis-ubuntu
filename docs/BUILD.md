@@ -1,6 +1,6 @@
 # 构建与复现
 
-推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。工作流只申请 contents 读取权限，checkout 不保留凭据。两个任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
+推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。内核和镜像任务只申请 contents 读取权限，checkout 不保留凭据。两个构建任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
 
 | kernel_only | sdnand | 结果 |
 |---|---|---|
@@ -14,7 +14,13 @@ Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 
 
 ## 产物和发布
 
-[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。当前工作流没有写仓库权限，也不创建标签。完整构建使用 [upload-artifact 的单文件上传](https://github.com/actions/upload-artifact#upload-an-individual-file-unzipped)，只交付可烧录的 `.img.xz`，保留 14 天。上传后比对 Actions 文件摘要和本次镜像 SHA256，在 Summary 显示下载链接和校验值。验证与软件版本见 image 任务的 Record verification results and package versions。显式选择 kernel_only 时只给内核包，保留 7 天。
+[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。完整构建使用 [upload-artifact 的单文件上传](https://github.com/actions/upload-artifact#upload-an-individual-file-unzipped)，只交付可烧录的 `.img.xz`，保留 14 天。上传后比对 Actions 文件摘要和本次镜像 SHA256，在 Summary 显示下载链接和校验值。验证与软件版本见 image 任务的 Record verification results and package versions。显式选择 kernel_only 时只给内核包，保留 7 天。
+
+### 手动发布候选镜像
+
+在 main 手动运行完整构建。日常测试将 `release_tag` 留空，跳过发布。要公开发布，请明确填写新的候选标签，例如 `v26.04-rc1`。该选项会在镜像验证通过后，按指定标签公开本次构建的镜像。用户在仓库的 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 页面下载文件，SHA256 见该版本说明。
+
+只有单独的 release 任务申请 actions 读权限和 contents 写权限。它从本次运行取回原始 XZ，核对提交、构建号、文件名、SHA256 与 XZ 完整性，再用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 将该版本指向已验证的提交，并核对[附件摘要](https://docs.github.com/en/rest/releases/assets)。发现同名标签会停止，不覆盖旧版本。若发布中断，先核对草稿、标签和附件状态再操作。每个版本只附加一个镜像。GitHub 自带的 Source code 链接用于查看源码。
 
 ## 隔离 Linux
 
@@ -42,7 +48,7 @@ sudo ./build.sh verify
 ## 边界和输出
 
 - `output/kernel/` 包含 Image、DTB、Kconfig、System.map、内核模块、编译器信息和源输入摘要。Ubuntu 更新不会自动替换它。更新内核时同时核对 patches、required 和地址检查，重新构建整组组件。
-- `output/rockpis-leds_4.1.0_arm64.deb` 由装配过程安装到镜像内。`output/*.img` 是未压缩中间文件。单独安装包和校验文件只留在构建目录。请勿把未通过验证的中间文件当成发布版。
+- `output/rockpis-leds_4.1.1_arm64.deb` 由装配过程安装到镜像内。`output/*.img` 是未压缩中间文件。单独安装包和校验文件只留在构建目录。请勿把未通过验证的中间文件当成发布版。
 - `output/reports/` 记录 GPT、引导区域、文件、编译工具、用户空间包版本、固件、服务与测试证据。`output/logs/` 保存各阶段输出，Actions 页面保留任务控制台。
 - 镜像采用固定 GPT 和文件系统标识，便于配置和核验。避免在同一台机器上连接两张该镜像的副本。每台机器的 SSH 身份和 machine-id 在启动时生成。
 - Canonical 快照固定到 20261218T000000Z，目标系统随后切回官方在线仓库。更新快照时应刷新 `rootfs/configure`、重跑验证并比对 packages.tsv。运行器版本、宿主工具包、分区内时间戳与随机元数据会变化。复现目标是相同输入与流程，不承诺字节完全一致。

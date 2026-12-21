@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       led_mode:
-        description: LED 初始模式（io 蓝写绿读，登录后可用 sudo rockpis-leds menu 切换）
+        description: LED 初始模式（io 蓝写绿读，登录后可用 sudo set-leds 切换）
         type: choice
         default: io
         options:
@@ -23,6 +23,11 @@ on:
           - heartbeat
           - power
           - 'off'
+      release_tag:
+        description: 填写新标签（如 v26.04-rc1）将本次镜像公开到 Releases 预发布区。留空只构建。
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -36,6 +41,16 @@ jobs:
       key: ${{ steps.inputs.outputs.key }}
       digest: ${{ steps.check.outputs.digest }}
     steps:
+      - name: Check explicit release request
+        if: inputs.release_tag != ''
+        env:
+          TAG: ${{ inputs.release_tag }}
+          ONLY_KERNEL: ${{ inputs.kernel_only }}
+        run: |
+          if [[ $GITHUB_REF != refs/heads/main || $ONLY_KERNEL != false || ! $TAG =~ ^v[0-9]+[.][0-9]+([.][0-9]+)?-rc[1-9][0-9]*$ ]]; then
+            echo 'Use a new tag such as v26.04-rc1 for a full build on main.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -76,6 +91,10 @@ jobs:
     needs: kernel
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 65
+    outputs:
+      artifact: ${{ steps.image.outputs.artifact-id }}
+      sha256: ${{ steps.image.outputs.artifact-digest }}
+      kernel: ${{ steps.summary.outputs.kernel }}
     env:
       SDNAND: ${{ inputs.sdnand && '1' || '0' }}
       LED_MODE: ${{ inputs.led_mode || 'io' }}
@@ -129,19 +148,21 @@ jobs:
           retention-days: 14
           if-no-files-found: error
       - name: Check upload and provide a direct download
+        id: summary
         env:
           URL: ${{ steps.image.outputs.artifact-url }}
           DIGEST: ${{ steps.image.outputs.artifact-digest }}
         run: |
           cd output
           file=rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+          echo "kernel=$(cat reports/release)" >> "$GITHUB_OUTPUT"
           sha256sum -c "$file.sha256"
           test "$DIGEST" = "$(cut -d' ' -f1 "$file.sha256")"
           {
             printf '## [下载 %s](%s)\n\n' "$file" "$URL"
             printf '直接用 balenaEtcher 烧录到备用 TF 卡。SD NAND=%s，LED=%s。\n\n' "$SDNAND" "$LED_MODE"
             printf 'SHA256\n\n    %s\n\n' "$DIGEST"
-            echo '镜像已内置 LED 服务，登录后用 sudo rockpis-leds menu 切换模式。'
+            echo '镜像已内置 LED 服务，登录后用 sudo set-leds 切换模式。'
             echo
             cat reports/RESULT.txt
           } >> "$GITHUB_STEP_SUMMARY"
@@ -155,3 +176,64 @@ jobs:
           path: |
             output/reports/
             output/logs/
+
+  release:
+    if: github.ref == 'refs/heads/main' && !inputs.kernel_only && inputs.release_tag != ''
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release_tag }}
+      FILE: rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+      SHA256: ${{ needs.image.outputs.sha256 }}
+    steps:
+      - name: Fetch and verify the single XZ from this build
+        env:
+          ARTIFACT: ${{ needs.image.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          [[ $ARTIFACT =~ ^[0-9]+$ && $SHA256 =~ ^[0-9a-f]{64}$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/actions/artifacts/$ARTIFACT" |
+            jq -e --arg name "$FILE" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" '
+              .name == $name and (.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $sha'
+          # The API path ends in /zip even for raw single-file artifacts.
+          gh api "$api/actions/artifacts/$ARTIFACT/zip" > "$FILE"
+          printf '%s  %s\n' "$SHA256" "$FILE" | sha256sum -c -
+          xz -t "$FILE"
+      - name: Publish the requested prerelease without replacing existing tags
+        env:
+          KERNEL: ${{ needs.image.outputs.kernel }}
+          LED_MODE: ${{ inputs.led_mode || 'io' }}
+          STORAGE: ${{ inputs.sdnand && 'TF 启动，实验性启用板载四线 SD NAND 数据盘' || 'TF 启动，未启用板载 SD NAND' }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api --paginate "$api/tags?per_page=100" --jq '.[].name' > tags.txt
+          if grep -Fxq -- "$TAG" tags.txt; then
+            echo 'Tag already exists. No release was changed.' >&2
+            exit 1
+          fi
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            printf '适用早期 Radxa ROCK Pi S V1.3（RK3308）。%s。\n\n' "$STORAGE"
+            printf 'Ubuntu 26.04 LTS ARM64 Minimal，Linux %s。已通过构建与静态验证，等待实机测试。\n\n' "$KERNEL"
+            echo "1. 下载下方的 \`.img.xz\`，核对 SHA256，用 balenaEtcher 直接烧录到备用 TF 卡，保留原卡。"
+            echo "2. 在可信隔离网络接入网线，上电后从路由器查询 rockpis 的 IP。执行 \`ssh -t rock@设备IP\`。"
+            echo "3. 初始密码为 \`rock\`，首次登录必须修改。提示 Current password 时再输入一次 \`rock\`，然后输入两次新密码。改密前不要向公网开放 SSH。"
+            printf "4. 运行 \`sudo set-leds\` 切换八种 LED 预设。此镜像的初始模式为 \`%s\`。\n\n" "$LED_MODE"
+            printf 'SHA256\n\n    %s  %s\n\n' "$SHA256" "$FILE"
+            printf '[烧录说明](%s/blob/%s/docs/FLASHING.md) · [组件来源](%s/blob/%s/manifests/SOURCES.md) · [构建记录](%s/actions/runs/%s)\n' \
+              "$repo" "$GITHUB_SHA" "$repo" "$GITHUB_SHA" "$repo" "$GITHUB_RUN_ID"
+          } > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "ROCK Pi S V1.3 · Ubuntu 26.04 ARM64 Minimal · $TAG" --notes-file notes.md "$FILE"
+          gh api "$api/releases/tags/$TAG" |
+            jq -e --arg file "$FILE" --arg digest "sha256:$SHA256" '
+              .prerelease and (.draft | not) and (.assets | length) == 1 and
+              .assets[0].name == $file and .assets[0].digest == $digest'
+          printf '## [下载 %s](%s/releases/download/%s/%s)\n' "$TAG" "$repo" "$TAG" "$FILE" >> "$GITHUB_STEP_SUMMARY"

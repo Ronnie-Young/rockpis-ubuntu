@@ -1,5 +1,5 @@
-# 参数采用十进制整数。灯名对应 /sys/class/leds 下的子目录。
-# 切换预设请运行 sudo rockpis-leds menu
+# Use decimal integers and LED names from /sys/class/leds.
+# Run sudo set-leds to choose a preset.
 MODE=io
 READ_LED=rockpis:green:power
 WRITE_LED=rockpis:blue:user

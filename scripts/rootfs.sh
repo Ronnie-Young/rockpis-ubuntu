@@ -7,7 +7,7 @@ base=ubuntu-base-26.04.1-base-arm64.tar.gz
 scripts/download.sh "cache/$base" 5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd \
     "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/$base"
 [[ ${1:-} != fetch ]] || exit 0
-led_pkg=output/rockpis-leds_4.1.0_arm64.deb
+led_pkg=output/rockpis-leds_4.1.1_arm64.deb
 [[ $EUID == 0 && -d output/kernel/modules && -f $led_pkg ]]
 r=$PWD/work/root
 [[ ! -L work && ! -L $r ]]
@@ -67,7 +67,8 @@ target /bin/bash /tmp/rockpis-build/configure
 mode=$(target /usr/lib/rockpis-leds/monitor resolve "${LED_MODE:-io}")
 [[ $mode == "${LED_MODE:-io}" ]]
 sed -i "s/^MODE=.*/MODE=$mode/" "$r/etc/default/rockpis-leds"
-target /usr/local/sbin/rockpis-leds modes
+target /usr/sbin/set-leds modes
+[[ $(target /usr/sbin/set-leds mode) == "$mode" ]]
 [[ $(target /usr/local/sbin/rockpis-leds mode) == "$mode" ]]
 cp "$depot"/{apt-policy.txt,packages.tsv,sshd-effective.txt,enabled.txt} output/reports/
 release=$(cat output/kernel/release)

@@ -99,12 +99,14 @@ debugfs -R 'cat /etc/shadow' "$root" | awk -F: '$1=="rock" && $2=="*" {ok=1} END
 grep -q 'PASS MMC' "$report/led-tests.txt"
 grep -q '^PASS preset routing' "$report/led-tests.txt"
 grep -q '^PASS preset CLI' "$report/led-tests.txt"
-grep -Fx $'rockpis-leds\t4.1.0\tarm64' "$report/packages.tsv"
+grep -Fx $'rockpis-leds\t4.1.1\tarm64' "$report/packages.tsv"
 debugfs -R 'cat /etc/default/rockpis-leds' "$root" >"$report/led-config.txt"
 cmp "$report/led-config.txt" "$r/etc/default/rockpis-leds"
 grep -Fx "MODE=${LED_MODE:-io}" "$report/led-config.txt"
 grep -Fx 'AUTOSTART=1' "$report/led-config.txt"
-for file in usr/sbin/rockpis-leds usr/lib/systemd/system/rockpis-leds.service; do
+grep -q '^PASS sudo set-leds' "$report/ssh-tests.txt"
+debugfs -R 'stat /usr/sbin/rockpis-leds' "$root" | grep -F 'Type: symlink'
+for file in usr/sbin/set-leds usr/lib/systemd/system/rockpis-leds.service; do
     debugfs -R "cat /$file" "$root" | cmp - "$r/$file"
 done
 debugfs -R 'stat /etc/systemd/system/multi-user.target.wants/rockpis-leds.service' "$root" |

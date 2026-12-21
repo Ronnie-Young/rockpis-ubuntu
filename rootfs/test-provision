@@ -24,6 +24,13 @@ test "$(stat -c '%a:%U' "$a")" = 600:rock
 cut -d' ' -f1-2 /run/probe.pub | cmp - "$a"
 locked
 test -f /etc/sudoers.d/90-rock
+# Use the key-only account to exercise sudo without any password in the test.
+cp /etc/default/rockpis-leds /run/led-before
+printf '\n' | runuser -u rock -- sudo -n set-leds >/run/led-menu
+grep -Fx 'ROCK Pi S LED settings' /run/led-menu
+grep -F 'press Enter to cancel' /run/led-menu
+cmp /run/led-before /etc/default/rockpis-leds
+echo 'PASS sudo set-leds opens the English menu as rock and cancels without changes'
 sha256sum "$a" /etc/ssh/ssh_host_*_key >/run/before
 : >/boot/rock.pub
 "$p"

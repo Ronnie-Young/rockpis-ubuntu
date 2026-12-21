@@ -2,6 +2,8 @@
 
 **默认登录**　从可信隔离局域网执行 `ssh -t rock@设备IP`。第一次输入密码 `rock`，系统会强制改密。Current password 仍输入 `rock`，New password 和 Retype new password 输入自己的新密码。输入时没有回显。若会话断开，用新密码重新登录，sudo 也改用新密码。不要在完成改密之前转发 22 端口。
 
+首次改密并登录后，执行 `sudo set-leds` 打开英文菜单。输入编号或名称并回车即可保存，直接回车可取消。默认模式为 `io`，详见 [LED 模式说明](LED_CONTROL.md)。
+
 根分区通过 GPT PARTUUID 选择。内核本身含卡控制器、GPT 与 ext4，initramfs 使用 Ubuntu 的 /init、udev、wait-for-root 和本地根脚本。启动完成后 FAT 默认只读，使用文件系统 UUID 挂载。
 
 - systemd 看到空 machine-id 后建立设备身份。NetworkManager 的本机密钥不随镜像复制。不要直接克隆已经首次开机的卡。

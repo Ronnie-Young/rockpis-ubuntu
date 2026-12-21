@@ -29,14 +29,15 @@ cc=gcc
 if [[ $(uname -m) == x86_64 ]]; then cc=aarch64-linux-gnu-gcc; fi
 mkdir -p "$pkg/usr/lib/rockpis-leds"
 "$cc" "${opts[@]}" -s -o "$pkg/usr/lib/rockpis-leds/monitor" "$dir/monitor.c"
-install -Dm755 "$dir/rockpis-leds" "$pkg/usr/sbin/rockpis-leds"
+install -Dm755 "$dir/rockpis-leds" "$pkg/usr/sbin/set-leds"
+ln -s set-leds "$pkg/usr/sbin/rockpis-leds"
 install -Dm644 "$dir/default" "$pkg/etc/default/rockpis-leds"
 install -Dm644 "$dir/rockpis-leds.service" "$pkg/usr/lib/systemd/system/rockpis-leds.service"
 install -m755 "$dir/postinst" "$dir/prerm" "$pkg/DEBIAN/"
 echo /etc/default/rockpis-leds > "$pkg/DEBIAN/conffiles"
 cat > "$pkg/DEBIAN/control" <<'CONTROL'
 Package: rockpis-leds
-Version: 4.1.0
+Version: 4.1.1
 Architecture: arm64
 Section: utils
 Priority: optional

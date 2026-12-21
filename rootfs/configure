@@ -95,7 +95,9 @@ LC_ALL=en_US.UTF-8 locale charmap | grep -F UTF-8
 btop --version
 nmcli --version
 test -s /usr/lib/firmware/rtw88/rtw8723d_fw.bin.zst
-test -x /usr/local/sbin/rockpis-leds
+test -x /usr/sbin/set-leds
+test "$(command -v set-leds)" = /usr/sbin/set-leds
+test "$(readlink -f /usr/local/sbin/rockpis-leds)" = /usr/sbin/set-leds
 test "$(readlink /etc/systemd/system/ssh.socket)" = /dev/null
 test ! -L /etc/systemd/system/ssh.service.requires/ssh.socket
 apt-get clean

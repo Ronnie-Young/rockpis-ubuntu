@@ -24,13 +24,16 @@ select_mode() {
     save_setting MODE "$selected"
     touch "$manual"
     systemctl restart "$unit"
-    printf '已保存 LED 预设 %s\n' "$selected"
+    printf 'Saved LED preset %s\n' "$selected"
 }
-case "${1:-}" in
+if [ "$#" -eq 0 ]; then set -- menu; fi
+case "$1" in
     modes) "$tool" modes ;;
     menu)
+        current=$("$tool" mode)
+        printf 'ROCK Pi S LED settings\nCurrent preset  %s\n\n' "$current"
         "$tool" modes
-        printf '当前预设 %s。输入编号或名称，直接回车取消  ' "$("$tool" mode)"
+        printf '\nChoose a number or name, or press Enter to cancel > '
         IFS= read -r choice || exit 0
         if [ -n "$choice" ]; then select_mode "$choice"; fi
         ;;
@@ -38,12 +41,12 @@ case "${1:-}" in
         case $# in
             1) "$tool" mode ;;
             2) select_mode "$2" ;;
-            *) echo '用法  rockpis-leds mode [名称或编号]' >&2; exit 2 ;;
+            *) echo 'Usage  sudo set-leds mode [name or number]' >&2; exit 2 ;;
         esac
         ;;
     status)
         "$tool" status
-        printf '服务 v4    '
+        printf 'Service    '
         systemctl is-active "$unit" || :
         systemctl is-enabled "$unit" || :
         ;;
@@ -69,5 +72,5 @@ case "${1:-}" in
         rm -f "$manual"
         if [ "$1" = restore-default ]; then "$tool" restore-default; else "$tool" off; fi
         ;;
-    *) echo 'rockpis-leds menu|modes|mode [名称或编号]|status|start|stop|restart|enable|disable|test|off|restore-default' >&2; exit 2 ;;
+    *) echo 'Usage  sudo set-leds [menu|modes|mode [name or number]|status|start|stop|restart|enable|disable|test|off|restore-default]' >&2; exit 2 ;;
 esac

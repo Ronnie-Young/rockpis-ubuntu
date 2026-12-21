@@ -26,7 +26,12 @@ for i in "${!expected[@]}"; do
     [[ $(tail -1 calls) = 'restart rockpis-leds.service' ]]
 done
 test -f manual
-printf '2\n' | sh cli menu
+printf '2\n' | sh cli >menu
+grep -Fx 'ROCK Pi S LED settings' menu
+grep -F 'Current preset  off' menu
+grep -F 'Blue writes, green reads (default)' menu
+grep -F 'Saved LED preset reverse' menu
+if LC_ALL=C grep -q '[^ -~]' menu; then exit 1; fi
 [[ $(sh cli mode) = reverse ]]
 sh cli disable
 sh cli mode power
@@ -36,6 +41,7 @@ grep -Fxq 'AUTOSTART=1' config
 cp config saved
 cp calls before
 printf '\n' | sh cli menu
+printf '\n' | sh cli
 for invalid in 0 9 12 '' invalid 'io/../off' $'off\nDEBUG=1'; do
     if sh cli mode "$invalid" 2>/dev/null; then exit 1; fi
 done

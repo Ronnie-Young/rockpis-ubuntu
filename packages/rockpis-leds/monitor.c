@@ -35,14 +35,14 @@ typedef struct {
     const char *green_trigger, *blue_trigger;
 } Preset;
 static const Preset presets[] = {
-    {"io",        "蓝写绿读（默认）",   1, 2, NULL, NULL},
-    {"reverse",   "蓝读绿写",           2, 1, NULL, NULL},
-    {"blue",      "蓝灯读写，绿灯熄灭", 0, 3, NULL, NULL},
-    {"green",     "绿灯读写，蓝灯熄灭", 3, 0, NULL, NULL},
-    {"classic",   "蓝灯心跳，绿灯常亮", 0, 0, "default-on", "heartbeat"},
-    {"heartbeat", "蓝灯心跳，绿灯熄灭", 0, 0, NULL, "heartbeat"},
-    {"power",     "绿灯常亮，蓝灯熄灭", 0, 0, "default-on", NULL},
-    {"off",       "两灯熄灭",           0, 0, NULL, NULL}
+    {"io",        "Blue writes, green reads (default)",   1, 2, NULL, NULL},
+    {"reverse",   "Blue reads, green writes",             2, 1, NULL, NULL},
+    {"blue",      "Blue shows all disk I/O, green off",   0, 3, NULL, NULL},
+    {"green",     "Green shows all disk I/O, blue off",   3, 0, NULL, NULL},
+    {"classic",   "Blue heartbeat, green on",             0, 0, "default-on", "heartbeat"},
+    {"heartbeat", "Blue heartbeat, green off",            0, 0, NULL, "heartbeat"},
+    {"power",     "Green on, blue off",                   0, 0, "default-on", NULL},
+    {"off",       "Both LEDs off",                        0, 0, NULL, NULL}
 };
 #define NPRESETS (sizeof presets / sizeof presets[0])
 static const Preset *mode = &presets[0];
@@ -103,7 +103,7 @@ static int config(const char *path) {
     rc = 0;
 bad:
     fclose(f);
-    if (rc) fprintf(stderr, "无效配置 %s\n", path);
+    if (rc) fprintf(stderr, "Invalid configuration in %s\n", path);
     return rc;
 }
 static int identify(unsigned maj, unsigned min) {
@@ -243,7 +243,7 @@ int main(int argc,char **argv) {
         const Preset *p=lookup(value);
         if (!p && strlen(value)==1 && *value>='1' && (size_t)(*value-'1')<NPRESETS)
             p=&presets[*value-'1'];
-        if (!p) { fprintf(stderr,"未知 LED 模式，请运行 rockpis-leds modes。\n"); return 2; }
+        if (!p) { fprintf(stderr,"Unknown LED mode. Run sudo set-leds modes to list presets.\n"); return 2; }
         puts(p->name);
         return 0;
     }
@@ -277,7 +277,7 @@ int main(int argc,char **argv) {
     if (!status && strcmp(op,"run")) return 2;
     if (status) {
         char w[128], r[128];
-        printf("当前预设   %s  %s\n",mode->name,mode->description);
+        printf("Preset     %s  %s\n",mode->name,mode->description);
         if (trigger(&blue,w,sizeof w) || trigger(&green,r,sizeof r)) return 1;
         printf("%s %s\n%s %s\n",blue.name,w,green.name,r);
         if (!activity()) return 0;
@@ -290,17 +290,17 @@ int main(int argc,char **argv) {
     struct stat root;
     Counts now;
     if (stat("/",&root) || identify(major(root.st_dev),minor(root.st_dev))) {
-        fprintf(stderr,"根目录没有直接对应的 MMC 物理盘，不支持 dm、RAID、overlay 或网络根。\n");
+        fprintf(stderr,"Root must be on an MMC disk or partition. Device mapper, RAID, overlay and network roots are unsupported.\n");
         return 1;
     }
     if (sample(&now)) { perror(statfile); return 1; }
     if (status) {
-        printf("系统盘     /dev/%s\n累计写入   %llu 个扇区\n累计读取   %llu 个扇区\n",
+        printf("Disk       /dev/%s\nWritten    %llu sectors\nRead       %llu sectors\n",
                disk,now.written,now.read);
         return 0;
     }
     rc=monitor(now);
 cleanup:
-    if (rc) fprintf(stderr,"LED 或统计接口不可用，将由 systemd 重试。\n");
+    if (rc) fprintf(stderr,"LED or disk counters unavailable. systemd will retry.\n");
     return rc | dark(&blue) | dark(&green);
 }

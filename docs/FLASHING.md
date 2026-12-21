@@ -1,12 +1,12 @@
 # 烧录和首次登录
 
-从本次成功的 Actions 运行中直接下载 `.img.xz`，无需解压。macOS 执行 `shasum -a 256 rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`，Linux 可用 `sha256sum rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`。将输出与同一次运行的 Summary 中的 SHA256 逐位比对，不一致就停止。LED 程序已经装在镜像内。
+在 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 的 Assets 中选择 `.img.xz`，也可从成功的 Actions 运行中获取。无需解压。macOS 执行 `shasum -a 256 rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`，Linux 可用 `sha256sum rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`。将输出与对应发布说明或构建 Summary 中的 SHA256 逐位比对，不一致就停止。LED 程序已经装在镜像内。
 
 ## 直接烧录
 
 默认无需生成密码文件或注入公钥。使用本版公开原件，保留 BOOT 中两个空白占位文件。**第一次登录用 rock / rock 并强制改密。** 务必只在可信隔离网络首次开机。局域网中知道初始密码的人也可以先于你登录并改密。旧运行 50715331164 仅支持公钥，50718152717 支持自选密码但没有通用密码。
 
-如果希望在上电前自选密码或配置公钥，请使用下列任一可选方法。若没有此需求，直接跳到 [balenaEtcher](#balenaetcher)。下文命令中的 `SHA256值` 需替换为本次 Summary 中的 64 位摘要。早期下载件若带同名 `.sha256` 可省略 `--sha256 SHA256值`。
+如果希望在上电前自选密码或配置公钥，请使用下列任一可选方法。若没有此需求，直接跳到 [balenaEtcher](#balenaetcher)。下文命令中的 `SHA256值` 需替换为对应的 64 位镜像摘要。早期下载件若带同名 `.sha256` 可省略 `--sha256 SHA256值`。
 
 ### 在电脑上指定密码
 
