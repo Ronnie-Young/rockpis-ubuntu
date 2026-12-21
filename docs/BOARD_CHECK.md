@@ -1,44 +1,32 @@
-# v26.04-rc2 实机验收
+# ROCK Pi S V1.3 板端验收
 
-脚本适用于 [v26.04-rc2](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc2) 公开 TF 镜像。使用已经烧好的新卡即可。保留原来的可用旧卡。没有 IP、无法登录或开机无反应时，请先按[串口排障](TROUBLESHOOTING.md)定位故障。SSH 验收只能在系统已经可登录时进行。
+适用于 [v26.04-rc2](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc2) 和本工程使用相同内核与板级标识的后续 TF 镜像。先按[首次启动说明](FIRST_BOOT.md)登录并完成改密，等首次初始化结束。无法获取 IP 或登录时请先看[串口排障](TROUBLESHOOTING.md)。
 
-## Mac 上双击
+## 在开发板终端执行
 
-1. 在可信、隔离的局域网中插网线启动测试卡。从路由器查看 rockpis 的 IPv4。按[首次启动说明](FIRST_BOOT.md)登录并完成改密。如果系统要求重新登录，请用新密码验证一次。等首次扩容服务结束。
-2. 在 Finder 打开工程根目录，双击 [Check-ROCK-Pi-S.command](../Check-ROCK-Pi-S.command)。它需要同一份工程的 [scripts/check-rockpis.py](../scripts/check-rockpis.py)。直接从当前工程运行，保留两者相对路径。
-3. 输入板子 IPv4。回车选只读检查。希望观察 LED 时输入 2 并回车，执行扩展检查。核对主机指纹，根据 SSH 和 sudo 的提示输入板子的密码。输入密码时屏幕不回显。若出现主机密钥变更警告，先确认 IP 指向测试板并通过可信渠道核对指纹，脚本不会绕过校验。
-4. 终端会显示结果，并在 Mac 的 `~/Downloads/rockpi/reports/rc2-日期时间-随机串/report.txt` 保存报告。每次独立保存，末尾有 CHECK END 才代表执行完整。排障时可先发 FAIL、WARN 和汇总几行。
-
-也可以在工程根目录使用终端。示例地址要换成当前测试板的实际 IPv4。
+检查脚本随源码提供，镜像未预装。以下整段粘贴到已登录的开发板终端。脚本暂存于内存，下载和校验成功后由板上已有的 Python 执行，退出后自动删除。若校验失败请停止，核对最新版说明和脚本是否来自同一版本。
 
 ```bash
-./Check-ROCK-Pi-S.command 192.168.1.123
-./Check-ROCK-Pi-S.command --full 192.168.1.123
+(
+    set -e
+    f=$(mktemp /dev/shm/rockpis-check.XXXXXX)
+    trap 'rm -f "$f"' EXIT
+    curl -fsSL https://raw.githubusercontent.com/Ronnie-Young/rockpis-ubuntu/main/scripts/check-rockpis.py -o "$f"
+    echo "53c229a96880989aa0491537213190e2d262ac9f28312094d77f90c42b3fa4ff  $f" | sha256sum -c -
+    sudo /usr/bin/python3 -I -B "$f"
+)
 ```
 
-启动器使用系统 OpenSSH 的默认密钥路径或密码，以 rock 登录 TCP 22，不加载自定义 SSH 配置，不转发桌面或代理。板端程序通过 SSH 管道传入内存，不需要向板上安装软件。只保存报告标记之间的内容，不保存登录提示和终端输入，也不会上传报告。普通 SSH、sudo 及系统服务本身可能产生日志。
-
-## 已经在板上登录
-
-如果手边只有板端终端，将仓库的 `scripts/check-rockpis.py` 复制到板子上即可独立运行。无需克隆整个仓库。比如在 Mac 的工程根目录执行第一条命令，后两条在板上执行，任选一种检查模式。
-
-```bash
-scp scripts/check-rockpis.py rock@192.168.1.123:~/check-rockpis.py
-```
-
-```bash
-sudo /usr/bin/python3 -I -B ~/check-rockpis.py
-sudo /usr/bin/python3 -I -B ~/check-rockpis.py --full
-```
+默认执行只读检查。需要测试联网和读写时，在最后一条命令的 `"$f"` 后追加 ` --full`。报告直接显示在终端，末尾有 CHECK END 表示执行完毕。报告不会自动上传。
 
 ## 两种检查分别做什么
 
-常规模式读取运行中设备树、系统版本、CPU 核心数、可见内存、温度、zram 和系统盘身份。核对 TF 主备 GPT 和 CRC、ext4 实际大小、原厂三段引导、公开 rc2 的内核、initramfs、boot.scr 和两份基础 DTB。检查服务、SSH 监听、板载网口链路、IPv4、DHCP 租约、默认路由、无线枚举、btop、语言、时区、APT 配置、双灯、运行中内核配置和外设驱动。内核日志只统计特定异常，不输出原文。检查不会自动重启、切换引脚、改变灯效、扫描 I²C、启动 USB 共享或修改分区。
+常规模式读取运行中的设备树、系统版本、CPU 核心数、可见内存、温度、zram 和系统盘身份。核对 TF 主备 GPT 和 CRC、ext4 实际大小、原厂三段引导、内核、initramfs、boot.scr 和两份基础 DTB。检查服务、SSH 监听、板载网口链路、IPv4、DHCP 租约、默认路由、无线枚举、语言、时区、APT 配置、双灯、运行中内核配置和外设驱动。内核日志只统计特定异常，不输出原文。下载后的常规检查不访问外网，不重启、不扫描总线、不改灯效或分区。
 
 扩展模式另做两件事。
 
 - 访问 Ubuntu 官方源，使用系统归档公钥验证 resolute 的 InRelease。网络、DNS、系统时间、服务器可达性都可能影响结果。它不会更新 APT 索引或安装软件，完整软件源更新仍需单独执行 `sudo apt update`。
-- 只有匹配目标设备、分区和 rc2 启动文件，且 /var/tmp 位于同一根文件系统、可用空间至少 64 MiB 时，才以直接 I/O 方式分阶段写入共 1 MiB 随机数据并逐块回读。只操作自动释放的匿名普通文件，不写裸盘，不清空全局页缓存。系统盘统计同时包含后台活动。内核或文件系统不支持该方式时不会改用其他盘。
+- 只有匹配目标设备、分区和启动文件清单，且 /var/tmp 位于同一根文件系统、可用空间至少 64 MiB 时，才以直接 I/O 方式分阶段写入共 1 MiB 随机数据并逐块回读。只操作自动释放的匿名普通文件，不写裸盘，不清空全局页缓存。系统盘统计同时包含后台活动。内核或文件系统不支持该方式时不会改用其他盘。
 
 使用默认 io 模式时，先观察写入阶段蓝灯，再观察读取阶段绿灯，最后观察交替读写时两颗灯是否都响应。结束后等待磁盘空闲，双灯应熄灭。后台写入或文件系统日志可能引起额外闪烁。需要单独点亮两灯时另行运行 `sudo set-leds test`，该命令会短暂停止灯效服务。脚本不会把扇区增长等同于实体灯光已经验证。
 
@@ -53,6 +41,6 @@ sudo /usr/bin/python3 -I -B ~/check-rockpis.py --full
 | SKIP | 未执行，例如只读模式跳过写盘，或缺少可选硬件 |
 | MANUAL | 需要观察、接线或多次重启 |
 
-退出码 0 表示已执行的项目没有 FAIL 和 WARN，1 表示有失败，2 表示有警告，3 表示目标身份不符或无法取得完整报告。自编译镜像、其他版本和修改过的引导区可能不符合 rc2 哈希基准。不要为通过检查而修复分区、覆盖启动区或重刷旧卡。
+退出码 0 表示已执行的项目没有 FAIL 和 WARN，1 表示有失败，2 表示有警告，3 表示目标身份不符或无法取得完整报告。新构建从 ext4 的 `/usr/lib/rockpis/boot.sha256` 读取本次打包的五项摘要，仅用于检查 FAT 与本次镜像的一致性。下载镜像仍需核对发布页的 SHA256。没有清单时使用公开 rc2 的固定摘要。不要为通过检查而修复分区、覆盖启动区或重刷旧卡。
 
-最终验收还应观察冷启动 3 次、重启 5 次、拔插网线重连、Wi-Fi 实际连接、LED 实际亮灭、外接模块和 24 小时稳定性。运行 `btop` 查看监控界面，比较重启前后的可用内存与温度。完整清单见[测试报告](TEST_REPORT.md)。
+最终验收还应观察冷启动 3 次、重启 5 次、拔插网线重连、Wi-Fi 实际连接、LED 实际亮灭、外接模块和 24 小时稳定性。比较重启前后的可用内存与温度。完整清单见[测试报告](TEST_REPORT.md)。

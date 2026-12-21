@@ -54,6 +54,29 @@ class BoardCheck(unittest.TestCase):
                          [ids[k] for k in ['ROOT_PART', 'BOOT_PART', 'DISK_GUID', 'ROOT_UUID']])
         self.assertTrue(all(len(v) == 64 for v in b.BOOT_FILES.values()))
 
+    def test_boot_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'boot.sha256'
+            self.assertEqual(b.boot_reference(path), ('公开 rc2', b.BOOT_FILES))
+            current = dict(b.BOOT_FILES, **{'initrd.img': 'e'*64})
+            lines = [f'{digest}  {name}\n' for name, digest in current.items()]
+            path.write_text(''.join(lines))
+            self.assertEqual(b.boot_reference(path), ('本次镜像', current))
+            for invalid in [lines[:-1], lines+[lines[0]], ['f'*64+'  ../Image\n']+lines[1:],
+                            ['malformed  Image\n']+lines[1:]]:
+                path.write_text(''.join(invalid))
+                with self.assertRaises(b.CheckError):
+                    b.boot_reference(path)
+
+    def test_minimal_userspace(self):
+        with patch.object(b, 'command', return_value='en_US.utf8') as command, \
+             patch.object(b.Path, 'resolve', return_value=Path('/usr/share/zoneinfo/Asia/Shanghai')), \
+             patch.object(b, 'read', side_effect=['resolute resolute-security universe archive.ubuntu.com',
+                                                  'Pin-Priority: -1 flash-kernel u-boot-* linux-image-*']):
+            b.packages()
+        command.assert_called_once_with('locale', '-a')
+        self.assertEqual(b.EVENTS['PASS'], 2)
+
     def test_device_filter(self):
         root = '/sys/devices/platform/ff480000.mmc/mmc_host/mmc1/mmc1:0001/block/'
         for n in ['mmcblk0', 'mmcblk1', 'mmcblk10']:
@@ -116,6 +139,17 @@ class BoardCheck(unittest.TestCase):
         self.assertEqual(b.EVENTS['FAIL'], 1)
         self.assertEqual(b.EVENTS['WARN'], 1)
         self.assertNotIn('secret', self.log.getvalue())
+
+    def test_rc2_wireless_warnings(self):
+        raw = ('bluetooth hci0: Direct firmware load for rtl_bt/rtl8723ds_fw.bin failed with error -2\n'
+               'Bluetooth: hci0: RTL: firmware file rtl_bt/rtl8723ds_fw not found\n'
+               'rtw88_8723ds mmc2:0001:1: efuse MAC invalid, using random')
+        with patch.object(b, 'command', return_value=raw):
+            b.logs()
+        self.assertEqual(b.EVENTS['WARN'], 2)
+        self.assertIn('RTL8723DS 蓝牙', self.log.getvalue())
+        self.assertIn('Wi-Fi 硬件 MAC', self.log.getvalue())
+        self.assertNotIn('其他固件', self.log.getvalue())
 
     def test_direct_io_sequence(self):
         for corrupt in [False, True]:

@@ -27,7 +27,14 @@ done
 if mdir -i "$fat" ::/sdnand.on &>/dev/null; then mcopy -i "$fat" ::/sdnand.on work/check/sdnand.on; fi
 python3 scripts/layout.py
 python3 tests/personalize.py "$img"
+python3 -B tests/test_board_check.py
+probe_sha=$(sha256sum scripts/check-rockpis.py | cut -d ' ' -f1)
+grep -Fq "$probe_sha" docs/BOARD_CHECK.md
 bash tests/grow.sh | tee "$report/grow.txt"
+debugfs -R 'cat /usr/lib/rockpis/boot.sha256' "$root" > work/check/boot.sha256
+(cd work/check && sha256sum Image boot.scr initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb) \
+    | cmp - work/check/boot.sha256
+echo 'PASS five FAT boot files match the build manifest in ext4'
 dt=work/check/rockchip/rk3308-rock-pi-s.dtb
 cmp "$dt" "$k/rk3308-rock-pi-s.dtb"
 cmp work/check/Image "$k/Image"
@@ -63,7 +70,21 @@ find "$r/usr/lib/modules/$v" -name '*.ko' -print0 | sort -z | xargs -0 -r modinf
 awk -v v="$v" '$1!=v {exit 1} END {if (!NR) exit 1}' "$report/vermagic.txt"
 find "$r/usr/lib/modules/$v" -name rtw88_8723ds.ko | grep -q .
 test -f "$r/usr/lib/firmware/rtw88/rtw8723d_fw.bin.zst"
-test -f "$r/usr/lib/firmware/rtl_bt/rtl8723d_fw.bin.zst"
+modinfo -b "$PWD/$r" -k "$v" -F firmware btrtl > "$report/btrtl-firmware.txt"
+for name in rtl_bt/rtl8723ds_{fw,config}.bin; do
+    grep -Fx "$name" "$report/btrtl-firmware.txt"
+    test -s "$r/usr/lib/firmware/$name"
+done
+while read -r hash name; do
+    case "$name" in
+        rtl_bt/*) installed=usr/lib/firmware/$name ;;
+        LICENSES/*) installed=usr/share/doc/rockpis-rtl8723ds/${name#*/} ;;
+        *) exit 1 ;;
+    esac
+    debugfs -R "cat /$installed" "$root" > work/check/firmware-file
+    printf '%s  %s\n' "$hash" work/check/firmware-file | sha256sum --check --status
+done < manifests/rtl8723ds.sha256
+echo 'PASS RTL8723DS UART firmware, config and licence in ext4'
 find "$r/usr/lib/firmware" -type f -exec sha256sum {} + >"$report/firmware.sha256"
 lsinitramfs work/initrd.img >"$report/initramfs.txt"
 for pat in '^(\./)?init$' 'scripts/local$' 'systemd-udevd$|/udevd$|/udevadm$' 'wait-for-root$' '/fsck$' '/fsck[.]ext4$' '/e2fsck$' '/logsave$' "modules/$v/modules.builtin"; do
@@ -73,7 +94,16 @@ debugfs -R 'cat /etc/fstab' "$root" > "$report/fstab"
 grep -F "UUID=$ROOT_UUID / ext4" "$report/fstab"
 grep -F "UUID=$BOOT_UUID /boot vfat" "$report/fstab"
 debugfs -R 'cat /usr/lib/os-release' "$root" | grep -E '^VERSION_ID="?26[.]04"?$'
-for file in usr/bin/btop usr/sbin/sshd usr/sbin/NetworkManager usr/lib/rockpis-leds/monitor usr/lib/systemd/systemd usr/sbin/usbip usr/sbin/usbipd; do
+debugfs -R 'cat /var/lib/dpkg/status' "$root" > work/check/dpkg-status
+debugfs -R 'ls -p /usr/bin' "$root" > work/check/bin-list
+grep -Fq '/lsblk/' work/check/bin-list
+cmp "$r/var/lib/dpkg/status" work/check/dpkg-status
+if grep -Fxq 'Package: btop' work/check/dpkg-status || grep -Fq '/btop/' work/check/bin-list; then
+    echo 'Unexpected btop in the public image' >&2
+    exit 1
+fi
+echo 'PASS public image excludes btop'
+for file in usr/sbin/sshd usr/sbin/NetworkManager usr/lib/rockpis-leds/monitor usr/lib/systemd/systemd usr/sbin/usbip usr/sbin/usbipd; do
     debugfs -R "dump /$file work/elf" "$root"
     cmp "work/elf" "$r/$file"
     readelf -h work/elf | grep -F AArch64

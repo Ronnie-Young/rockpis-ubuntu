@@ -16,6 +16,8 @@ sudo ss -lntp | grep ':22 '
 sudo apt update
 ```
 
-`--ask` 避免将 Wi-Fi 密码留在命令历史。检查 `/sys/bus/sdio/devices/*/uevent` 与 `modinfo rtw88_8723ds`，查看 `journalctl -k -b | grep -Ei 'rtw|firmware|sdio|mmc'`。无线芯片与天线装配仍需实机核实。不要直接复用 4.4 的厂商 .ko。蓝牙由 UART4、H5/RTL 和 BlueZ 提供候选路径。
+`--ask` 避免将 Wi-Fi 密码留在命令历史。检查 `/sys/bus/sdio/devices/*/uevent` 与 `modinfo rtw88_8723ds`，查看 `journalctl -k -b | grep -Ei 'rtw|firmware|sdio|mmc'`。rc2 实机的 SDIO 设备已由 rtw88_8723ds 识别，固件加载成功。该次启动报告 `efuse MAC invalid, using random`。驱动的初始地址可能改变，NetworkManager 已配置 [wifi.cloned-mac-address=stable](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nm-settings-nmcli.html#nm-settings-nmcli.property.802-11-wireless.cloned-mac-address)。用同一连接配置联网，重启前后分别执行 `nmcli -f GENERAL.DEVICE,GENERAL.TYPE,GENERAL.HWADDR,GENERAL.STATE device show`，在板上比较连接后的地址。不要把某块板的地址写进公共镜像。
+
+板载蓝牙走 UART4。Linux [btrtl 的 8723DS 条目](https://github.com/torvalds/linux/blob/v6.18/drivers/bluetooth/btrtl.c#L174-L180)要求固件和配置。rc2 日志中 hci0 已枚举，随后加载 `rtl_bt/rtl8723ds_fw.bin` 返回 -2。新构建按[固件清单](../manifests/SOURCES.md)同时提供该文件和 `rtl_bt/rtl8723ds_config.bin`。请用 `sudo journalctl -k -b | grep -Ei 'bluetooth|rtl_bt'` 看初始化是否完成，再用 `bluetoothctl show` 和实际配对验证。不要用 USB 版 rtl8723d 文件改名代替。
 
 APT 使用 Ubuntu 官方 main 和 universe。升级前可用 `apt-get -s upgrade` 审核。未安装 Armbian BSP、flash-kernel、发行版内核或 U-Boot 更新包，偏好规则限制引导相关包，FAT 默认只读。手工 root 写盘、其它软件源或主动升级引导仍可能绕过。内核和固件安全更新应定期检查并重新构建，在备用卡试用后替换。

@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""ROCK Pi S V1.3 rc2 acceptance checks. Standard library only, no persistent installation."""
+"""ROCK Pi S V1.3 acceptance checks. Standard library only, no persistent installation."""
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
@@ -119,7 +119,7 @@ def identity():
     require(read('/proc/device-tree/model') == MODEL and
             read('/proc/device-tree/compatible').split('\0')[:2] == ['radxa,rockpis', 'rockchip,rk3308'],
             '设备树和 V1.3 工程不匹配，已停止')
-    require(os.uname().release == KERNEL, '当前内核和 rc2 不匹配，已停止')
+    require(os.uname().release == KERNEL, '当前内核和检查基准不匹配，已停止')
     result('PASS', '系统与运行中设备树', 'Ubuntu 26.04 arm64 · RK3308 · ' + KERNEL)
     return True
 
@@ -166,7 +166,8 @@ def gpt(read_at, sectors):
         sig, rev, size, crc, _, current, backup, first, last, guid, pos, count, width, check_crc = \
             struct.unpack_from('<8s4I4Q16sQIII', raw)
         require((sig, rev, size, current, backup, pos, count, width) ==
-                (b'EFI PART', 65536, 92, now, other, table, 128, 128), 'GPT 主表或末尾备份表位置异常')
+                (b'EFI PART', 65536, 92, now, other, table, 128, 128),
+                'GPT 主表或末尾备份表位置异常，请查 sudo journalctl -b -u rockpis-grow')
         require(zlib.crc32(raw[:16]+bytes(4)+raw[20:92]) == crc, 'GPT 表头 CRC 异常')
         require(str(uuid.UUID(bytes_le=guid)) == DISK_ID and 34 <= first <= 64 and last == sectors-34,
                 '磁盘标识或 GPT 可用边界不匹配')
@@ -248,16 +249,32 @@ def layout(node):
     return True
 
 
+def boot_reference(path):
+    if not path.exists():
+        return '公开 rc2', BOOT_FILES
+    require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 1024,
+            '启动文件校验清单异常')
+    entries = {}
+    for line in path.read_text(encoding='ascii').splitlines():
+        digest, _, name = line.partition('  ')
+        require(name in BOOT_FILES and name not in entries and re.fullmatch('[0-9a-f]{64}', digest),
+                '启动文件校验清单含未知项目、重复项或无效摘要')
+        entries[name] = digest
+    require(entries.keys() == BOOT_FILES.keys(), '启动文件校验清单不完整')
+    return '本次镜像', entries
+
+
 def boot_files():
+    label, reference = boot_reference(Path('/usr/lib/rockpis/boot.sha256'))
     changed = []
-    for name, expected in BOOT_FILES.items():
+    for name, expected in reference.items():
         path = Path('/boot')/name
         require(path.is_file(), '缺少启动文件 '+name)
         with path.open('rb') as f:
             if hashlib.file_digest(f, 'sha256').hexdigest() != expected:
                 changed.append(name)
-    require(not changed, '与公开 rc2 不同的文件为 '+'、'.join(changed))
-    result('PASS', 'rc2 启动文件', '内核、initramfs、boot.scr 和两份基础 DTB 哈希匹配')
+    require(not changed, '与'+label+'清单不同的文件为 '+'、'.join(changed))
+    result('PASS', label+'启动文件', '内核、initramfs、boot.scr 和两份基础 DTB 哈希匹配')
     return True
 
 
@@ -278,7 +295,9 @@ def services():
                f"运行={state.get('ActiveState','?')}，自启={state.get('UnitFileState','?')}，重启={restarts}")
     failed = command('systemctl', '--failed', '--no-legend', '--no-pager', '--plain')
     result('WARN' if failed else 'PASS', 'systemd 失败单元', len(failed.splitlines()) if failed else '0')
-    if failed:
+    if 'rockpis-grow.service' in failed:
+        result('INFO', '自动扩容失败', 'sudo journalctl -b -u rockpis-grow --no-pager')
+    elif failed:
         result('INFO', '在板上查看详情', 'systemctl --failed')
 
 
@@ -320,13 +339,11 @@ def wireless():
     else:
         result('WARN', '未识别板载 Wi-Fi', '核对 SDIO、rfkill、固件和实际焊接的无线芯片')
     bt = any(Path('/sys/class/bluetooth').glob('hci*'))
-    result('PASS' if bt else 'SKIP', '蓝牙控制器', '已枚举' if bt else '未枚举，需确认硬件')
+    result('INFO' if bt else 'SKIP', '蓝牙控制器',
+           '已枚举，仍需确认固件初始化和配对' if bt else '未枚举，需确认硬件')
 
 
 def packages():
-    version = re.search(r'\b\d+\.\d+\.\d+\b', command('btop', '--version'))
-    require(version, 'btop 执行或版本识别失败')
-    result('PASS', 'btop', version.group())
     require('en_us.utf8' in command('locale', '-a').lower().replace('utf-8', 'utf8')
             and Path('/etc/localtime').resolve().as_posix().endswith('/Asia/Shanghai'),
             '检查 en_US.UTF-8 和 Asia/Shanghai')
@@ -428,7 +445,11 @@ def logs():
         ('FAIL', '内核严重错误', r'kernel panic|oops:|internal error:|BUG: unable to|soft lockup'),
         ('FAIL', '根卷或 MMC 错误', r'ext4-fs (error|warning)|buffer i/o error|i/o error, dev mmcblk|mmcblk\d+.*(?:timeout|error)'),
         ('WARN', 'MMC 或 SDIO 异常', r'mmc\d+:.*(?:timeout|timed out|error -\d+)'),
-        ('WARN', '固件加载异常', r'firmware.*(?:fail|not found)'),
+        ('WARN', 'RTL8723DS 蓝牙固件或配置加载失败',
+         r'rtl_bt/rtl8723ds_(?:fw|config).*(?:fail|not found)'),
+        ('WARN', '其他固件加载异常', r'^(?!.*rtl_bt/rtl8723ds_(?:fw|config)).*firmware.*(?:fail|not found)'),
+        ('WARN', 'Wi-Fi 硬件 MAC 无效，驱动使用随机地址，请核对同一连接重启后的地址',
+         r'rtw88.*efuse MAC invalid, using random'),
         ('WARN', '内存不足', r'out of memory|oom-kill|killed process'),
         ('WARN', '温度告警', r'critical temperature|thermal.*throttl'),
     ]
@@ -506,7 +527,7 @@ def io_test(node, default_leds):
 def main(full):
     EVENTS.clear()
     print('\n=== ROCKPIS CHECK BEGIN ===', flush=True)
-    print('ROCK Pi S V1.3 · v26.04-rc2 · '+('扩展检查' if full else '只读检查'),
+    print('ROCK Pi S V1.3 · Ubuntu 26.04 · '+('扩展检查' if full else '只读检查'),
           datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'), flush=True)
     identified = check('目标环境', identity)
     if identified:
@@ -515,12 +536,12 @@ def main(full):
         check('温度', thermal, severity='WARN')
         node = check('TF 身份', tf)
         layout_ok = node and check('引导区与扩容', layout, node)
-        boot_ok = node and check('rc2 启动文件', boot_files)
+        boot_ok = node and check('启动文件', boot_files)
         check('系统服务', services)
         check('SSH 首启', ssh)
         check('板载网络', ethernet)
         check('无线', wireless, severity='WARN')
-        check('基础工具和软件源', packages)
+        check('语言、时区和软件源', packages)
         default_leds = check('双灯', leds, node)
         check('内核与模块', drivers)
         check('外设', headers, severity='WARN')
@@ -547,5 +568,5 @@ def main(full):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--full', action='store_true',
-                        help='Check the Ubuntu archive and test a 1 MiB anonymous file on the verified rc2 TF root')
+                        help='Check the Ubuntu archive and test a 1 MiB anonymous file on the verified TF root')
     sys.exit(main(parser.parse_args().full))

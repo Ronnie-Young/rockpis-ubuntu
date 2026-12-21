@@ -6,6 +6,15 @@ source configs/ids
 base=ubuntu-base-26.04.1-base-arm64.tar.gz
 scripts/download.sh "cache/$base" 5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd \
     "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/$base"
+# The Ubuntu snapshot lacks the H5 (UART) firmware requested by btrtl.
+fw_rev=8731ca921dd587957ab9bf262b74a45e30c119ba
+fw_cache=cache/rtl8723ds
+while read -r hash name; do
+    scripts/download.sh "$fw_cache/$name" "$hash" \
+        "https://raw.githubusercontent.com/kernelorg-mirror/linux_kernel_git_firmware_linux-firmware/$fw_rev/$name" ||
+    scripts/download.sh "$fw_cache/$name" "$hash" \
+        "https://raw.githubusercontent.com/balena-os/linux-firmware/$fw_rev/$name"
+done < manifests/rtl8723ds.sha256
 [[ ${1:-} != fetch ]] || exit 0
 led_pkg=output/rockpis-leds_4.1.1_arm64.deb
 [[ $EUID == 0 && -d output/kernel/modules && -f $led_pkg ]]
@@ -63,6 +72,13 @@ target() {
         SYSTEMD_OFFLINE=1 chroot "$r" "$@"
 }
 target /bin/bash /tmp/rockpis-build/configure
+# Check the actual target option parser without giving it a physical device.
+target lsblk -nr -o TYPE --version
+for name in rtl8723ds_fw.bin rtl8723ds_config.bin; do
+    install -Dm644 "$fw_cache/rtl_bt/$name" "$r/usr/lib/firmware/rtl_bt/$name"
+done
+install -Dm644 "$fw_cache/LICENSES/LICENCE.rtlwifi-firmware.txt" \
+    "$r/usr/share/doc/rockpis-rtl8723ds/LICENCE.rtlwifi-firmware.txt"
 scripts/hardware.sh
 target systemctl enable rockpis-gadget.service rockpis-spi.service
 target systemctl list-unit-files --state=enabled > "$depot/enabled.txt"
@@ -97,7 +113,6 @@ target mkinitramfs -o /boot/initrd.img "$release"
 cp "$r/boot/initrd.img" work/initrd.img
 rm -f "$r/boot/initrd.img" "$r/boot/config-$release" "$r/boot/System.map-$release"
 target systemd-analyze verify --man=no ssh.service NetworkManager.service rockpis-leds.service rockpis-grow.service rockpis-provision.service rockpis-zram.service rockpis-gadget.service rockpis-spi.service rockpis-usbip.service
-target btop --version
 # Login tests modify shadow and SSH credentials only in a throwaway copy.
 cleanup
 real=$r

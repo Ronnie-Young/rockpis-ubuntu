@@ -47,9 +47,9 @@ sudo ./build.sh verify
 
 `cache/` 缓存上游文件并校验 SHA256，`.part` 支持续传。相同输入可复用内核构建树。失败的根目录在下次 rootfs 开始时重新创建。工作流只缓存公共下载和固定输入的 kernel.tar，不缓存已个性化系统。缓存命中时编译日志应查最初生成缓存的运行，编译器信息仍在 kernel.tar 内。若需全量复查，可删除仓库 Actions 设置中本工程的对应缓存后手动重建。
 
-## 旧系统工具迁移
+## 公开镜像的软件范围
 
-旧 install_btop.sh 为 Focal 修复 Radxa 签名、添加 toolchain PPA、安装 GCC 11、切换编译器、建立 1 GiB swap 并从开发分支编译。新系统直接安装 Universe 的 btop，只保留 UTF-8 需求。不会把编译工具链、磁盘 swap、apt-key、旧源或修改用户 shell 的步骤带入镜像。ARM64 装配阶段执行 btop --version，传感器和交互显示留到真机核对。
+根文件系统从 Ubuntu Base 起步，按[系统与板级依赖清单](../rootfs/packages)安装，关闭推荐包。保留网络、SSH、系统维护、存储和外设支持，不加入个人偏好的监控程序或安装入口。装配后直接从 ext4 回读 dpkg 状态与程序目录，检查公开镜像的精简要求。板载蓝牙专用的两个文件和许可证由[独立清单](../manifests/rtl8723ds.sha256)锁定，不额外安装固件管理服务。
 
 ## 边界和输出
 

@@ -21,6 +21,9 @@ cp output/kernel/rk3308-rock-pi-s.dtb "$dt.dtb"
 scripts/sdnand.sh "$dt.dtb" "$dt-sdnand.dtb"
 sed "s/@ROOT_PART@/$ROOT_PART/g" configs/boot.cmd >work/fat/boot.cmd
 mkimage -C none -A arm -T script -n 'ROCK Pi S V1.3' -d work/fat/boot.cmd work/fat/boot.scr
+# initrd and boot.scr can vary between builds. Keep their reference on ext4.
+(cd work/fat && sha256sum Image boot.scr initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb) \
+    >work/root/usr/lib/rockpis/boot.sha256
 # Each optional login seed has a dedicated cluster and is blank in the public image.
 for seed in rock.pub rock.pwd; do printf '%2047s\n' '' >"work/fat/$seed"; done
 truncate -s 112M "$fat"

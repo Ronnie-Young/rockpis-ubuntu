@@ -4,7 +4,7 @@
 
 板主确认可用的 [Radxa 下载页](https://wiki.radxa.com/RockpiS/downloads)上，Ubuntu Bionic 链接实际为 Focal。已比对该页 Debian Buster 和 Ubuntu 的两份原件，发现它们的三段引导、内核和板级 DTB 均相同。
 
-**验收状态**　[首轮云端内核构建](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50705863124)和[首个 TF 完整镜像](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50715331164)均已通过对应构建与静态检查。首版启动早期 fsck 限制及后续补充见[测试报告](docs/TEST_REPORT.md)。每版以该次 `image` 任务和构建摘要为准。等待 V1.3 实机测试。请保留可用旧卡，用另一张卡测试。
+**验收状态**　[v26.04-rc2](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc2) 已在一块早期 V1.3 上从 TF 启动。四核、有线 DHCP、SSH 监听、APT 更新和双灯服务均有实机记录。该版自动扩容失败、蓝牙缺少固件，Wi-Fi 地址也需复测。修复范围与复测项目见[测试报告](docs/TEST_REPORT.md)。请保留可用旧卡，用另一张卡测试。
 
 ## 获取和使用
 
@@ -22,7 +22,7 @@
 
 ## 烧录后验收
 
-使用公开 v26.04-rc2 测试卡完成首次登录改密后，在 Mac 双击 [Check-ROCK-Pi-S.command](Check-ROCK-Pi-S.command)，输入开发板 IPv4。默认只读，选 2 可测试临时文件读写和 Ubuntu 官方源。详细步骤和结果判断见[一键实机验收](docs/BOARD_CHECK.md)。已有 rc2 无需重刷。
+登录开发板并完成首次改密后，按[板端验收说明](docs/BOARD_CHECK.md)在开发板终端执行。检查程序随源码提供，默认只读，使用系统自带 Python，不需要安装软件。已有 rc2 可直接检查。
 
 ## 文档
 

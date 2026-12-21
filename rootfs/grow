@@ -18,7 +18,12 @@ dev=/dev/$part
 [[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
 [[ $(blkid -s UUID -o value "$dev") == '@ROOT_UUID@' ]]
 [[ $(blkid -s PARTUUID -o value "${disk}p1") == '@BOOT_PART@' ]]
-[[ $(lsblk -lnr -o TYPE "$disk" | grep -cx part) == 2 ]]
+# --raw already produces flat output. util-linux rejects --list with --raw.
+types=$(lsblk -nr -o TYPE "$disk")
+[[ $(grep -cx part <<<"$types") == 2 ]] || {
+    echo 'Refusing to resize a TF with an unexpected partition count' >&2
+    exit 1
+}
 [[ $(blockdev --getss "$disk") == 512 ]]
 sectors=$(blockdev --getsz "$disk")
 if (( $(cat "$p/size") + 262144 + 33 < sectors )); then

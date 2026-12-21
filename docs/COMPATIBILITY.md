@@ -2,7 +2,7 @@
 
 ## 三套系统
 
-板主确认旧 Wiki 的 Debian Buster 与标为 Ubuntu Bionic 的两项均可在实机运行。原厂列来自实际链接的 Radxa 20210924 Focal 原件。板主保留的未压缩 Focal 文件的 SHA256 也与下载原件完全一致。已[对照两份原始镜像](BOOT_ANALYSIS.md)，引导三段、内核和 DTB 相同。Armbian 列针对[官网](https://armbian.com/boards/rockpi-s)当次列出的 Ubuntu Minimal 26.11.3，板主保留的同名文件与官网 SHA256 一致，尚无法从文件本身断定当时烧录失败的就是这一份。定制列区分云端已编译的内核和待装配的用户空间。
+板主确认旧 Wiki 的 Debian Buster 与标为 Ubuntu Bionic 的两项均可在实机运行。原厂列来自实际链接的 Radxa 20210924 Focal 原件。板主保留的未压缩 Focal 文件的 SHA256 也与下载原件完全一致。已[对照两份原始镜像](BOOT_ANALYSIS.md)，引导三段、内核和 DTB 相同。Armbian 列针对[官网](https://armbian.com/boards/rockpi-s)当次列出的 Ubuntu Minimal 26.11.3，板主保留的同名文件与官网 SHA256 一致，尚无法从文件本身断定当时烧录失败的就是这一份。定制列描述当前工程。rc2 实机结果与后续修复见[验证记录](TEST_REPORT.md)。
 
 | 组件 | 官方 Ubuntu 20.04 | Armbian 26.11.3 对照 | 本工程 |
 |---|---|---|---|
@@ -14,7 +14,8 @@
 | DTB | 4.4 vendor，含 UART0 overlay | 配置为 rk3308-rock-pi-s，含 Armbian 补丁 | 6.18.70 主线同板，适配 PHY、SD、TSADC |
 | Rootfs | Focal ARM64，ext4 | Resolute Minimal，单分区 ext 家族 | Ubuntu Base 26.04.1，ext4 |
 | Ethernet | 厂商 MAC、RMII、A7 复位 | 源码包含 10 Mbps 修复 | 主线 DWMAC、RTL8201F，50/50 ms，DHCP |
-| Wi-Fi | 厂商 rtl8723ds，装有 BT 固件 | 板级配置含稳定 MAC 规则，实际模块未提取 | rtw88_8723ds 模块和 Ubuntu Realtek 固件 |
+| Wi-Fi | 厂商 rtl8723ds，装有 BT 固件 | 板级配置含稳定 MAC 规则，实际模块未提取 | rtw88_8723ds 模块和 Ubuntu Realtek 固件，rc2 实机已枚举，需复测连接后 MAC |
+| 蓝牙 | 厂商加载服务 | 未核对固件文件 | UART4 H5，rc2 缺少 DS 固件，后续构建补齐 DS 固件与配置 |
 | LED | 蓝心跳、绿常亮，用户另装分灯脚本 | 板级 DTS 参考主线，用户服务未核实 | 早期保留诊断，预装 C 服务，默认蓝写绿读，支持八种预设 |
 | 分区 | GPT，FAT16 + ext4，16/128 MiB | MBR，首个 0x83 分区从 16 MiB 开始 | 新 GPT，保留 16/128 MiB 起始位置 |
 | 控制台 | 早期与内核可能换口 | 配置 ttyS0，U-Boot UART0 | 保留旧早期固件，Linux ttyS0 |

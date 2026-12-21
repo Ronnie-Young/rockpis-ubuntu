@@ -33,7 +33,7 @@ bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds
 rm -f "$ca"
 update-ca-certificates --fresh
 test -s /etc/ssl/certs/ca-certificates.crt
-apt-cache policy btop linux-firmware-realtek systemd libc6 > apt-policy.txt
+apt-cache policy linux-firmware-realtek systemd libc6 > apt-policy.txt
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > packages.tsv
 sed -i 's|^URIs: .*|URIs: https://archive.ubuntu.com/ubuntu/|' "$src"
 echo rockpis >/etc/hostname
@@ -92,7 +92,6 @@ systemctl set-default multi-user.target
 systemctl list-unit-files --state=enabled > enabled.txt
 for unit in ssh NetworkManager systemd-resolved rockpis-{grow,zram,provision,leds}; do systemctl is-enabled "$unit.service"; done
 LC_ALL=en_US.UTF-8 locale charmap | grep -F UTF-8
-btop --version
 nmcli --version
 test -s /usr/lib/firmware/rtw88/rtw8723d_fw.bin.zst
 test -x /usr/sbin/set-leds

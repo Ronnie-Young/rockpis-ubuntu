@@ -17,7 +17,11 @@ cat >"$t/bin/stub" <<'SH'
 set -eu
 case ${0##*/} in
     findmnt) echo 179:10 ;;
-    lsblk) printf 'disk\npart\npart\n' ;;
+    lsblk)
+        [[ $# == 4 && $1 == -nr && $2 == -o && $3 == TYPE && $4 == /dev/mmcblk1 ]] || exit 2
+        printf 'disk\npart\npart\n'
+        if [[ ${EXTRA_PART:-0} == 1 ]]; then echo part; fi
+        if [[ ${FAIL_LIST:-0} == 1 ]]; then exit 1; fi ;;
     blkid)
         case "$2:$5" in
             UUID:/dev/mmcblk1p2) echo "$ROOT_UUID";;
@@ -41,7 +45,10 @@ done
     export PATH="$t/bin:$PATH" ROOT_UUID ROOT_PART BOOT_PART fixture="$p" trace="$t/trace"
     sed 's|ff480000.mmc/mmc_host|ff490000.mmc/mmc_host|' "$t/test" > "$t/reject"
     if bash "$t/reject"; then exit 1; fi
+    if EXTRA_PART=1 bash "$t/test"; then exit 1; fi
+    if FAIL_LIST=1 bash "$t/test"; then exit 1; fi
     test ! -e "$trace"
+    test ! -e "$t/state/grown"
     bash "$t/test"
     bash "$t/test"
     printf 'relocate\ngrow\nresize\n' | cmp - "$trace"
@@ -64,4 +71,4 @@ from stock import gpt,require
 layout=gpt(Path(sys.argv[1]))
 require(layout['rootfs']['partuuid']==sys.argv[2], 'growth changed UUID')
 PY
-echo 'PASS reject SD NAND, retry growth, interrupted resize, sparse GPT growth'
+echo 'PASS lsblk arguments, reject SD NAND, extra partition and partial listing, retry growth, interrupted resize, sparse GPT growth'
