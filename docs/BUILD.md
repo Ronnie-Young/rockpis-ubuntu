@@ -8,11 +8,13 @@
 | 否 | 是 | TF 启动，实验性启用板载四线 SD NAND，只做枚举 |
 | 是 | 任意 | 仅 Image、模块、DTB、配置和编译信息 |
 
-ARM64 任务先检查交叉编译产物输入哈希和包内清单。Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 的证书集合，通过 [APT 的 CAInfo](https://manpages.ubuntu.com/manpages/resolute/man1/apt-transport-https.1.html) 显式指定，保留 TLS 主机、证书和归档签名校验。装好后清除临时文件并用目标软件包刷新信任库。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。等待两个任务都成功并且下载正确的 artifact。失败时先看第一个失败步骤和 reports 中的日志。如果在 LED 打包成功后的步骤失败，可单独下载 rockpis-leds-arm64。构建缓存可能过期，手动重跑会重新获取。
+完整构建时，`led_mode` 下拉框决定开机后服务采用的[预设](LED_CONTROL.md)，默认 `io`。更改 LED 不需要重编内核。x86_64 任务通过 [Actions 缓存](https://github.com/actions/cache/blob/main/restore/README.md)交给 ARM64 任务同一份 kernel.tar。ARM64 先比对本次上游任务计算的整包 SHA256，再核对输入哈希和包内清单。缓存不可用或摘要不符时停止装配，可以手动重跑完整工作流。
+
+Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 的证书集合，通过 [APT 的 CAInfo](https://manpages.ubuntu.com/manpages/resolute/man1/apt-transport-https.1.html) 显式指定，保留 TLS 主机、证书和归档签名校验。装好后清除临时文件并用目标软件包刷新信任库。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。两个任务均成功后下载成品。失败时先看第一个失败步骤，装配阶段失败还会尽量保留 reports 供排查。
 
 ## 产物和发布
 
-[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。当前工作流没有写仓库权限，也不创建标签。若要对外发布，先核实运行提交、输出摘要、再分发条件和实机状态。应从通过验证的同一次运行中选取未注入密码或公钥的 .img.xz、同名 .sha256、LED 包、包摘要和验证报告。未经实机验收时建议明确标记为 Pre-release，列出板型、存储方案、SSH 凭据配置方法和待测项。
+[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。当前工作流没有写仓库权限，也不创建标签。完整构建使用 [upload-artifact 的单文件上传](https://github.com/actions/upload-artifact#upload-an-individual-file-unzipped)，只交付可烧录的 `.img.xz`，保留 14 天。上传后比对 Actions 文件摘要和本次镜像 SHA256，在 Summary 显示下载链接和校验值。验证与软件版本见 image 任务的 Record verification results and package versions。显式选择 kernel_only 时只给内核包，保留 7 天。
 
 ## 隔离 Linux
 
@@ -29,7 +31,7 @@ sudo ./build.sh image
 sudo ./build.sh verify
 ```
 
-`sudo ./build.sh all` 串行执行准备、内核、原厂分析和引导提取、LED、用户空间、打包及验证。需要实验性 SD NAND 识别时对 image 和 verify 同时传入 `sudo env SDNAND=1`。bootloader 与 analyze-stock 共用同一个有校验的提取操作。Linux x86_64 使用 aarch64-linux-gnu-gcc，AArch64 可原生编译。Dockerfile 提供依赖环境，装配需要 mount 和 unshare 权限，普通受限容器不能运行全部步骤。macOS 可以直接用 GitHub 或在独立 ARM64 Linux 虚拟机中按上述步骤运行。无需本地编译。
+`sudo ./build.sh all` 串行执行准备、内核、原厂分析和引导提取、LED、用户空间、打包及验证。如需预设蓝灯心跳和绿灯常亮，执行 `sudo env LED_MODE=classic ./build.sh all`，分步构建时 rootfs 和 verify 应使用相同的 LED_MODE。需要实验性 SD NAND 识别时对 image 和 verify 同时传入 `sudo env SDNAND=1`。bootloader 与 analyze-stock 共用同一个有校验的提取操作。Linux x86_64 使用 aarch64-linux-gnu-gcc，AArch64 可原生编译。Dockerfile 提供依赖环境，装配需要 mount 和 unshare 权限，普通受限容器不能运行全部步骤。macOS 可以直接用 GitHub 或在独立 ARM64 Linux 虚拟机中按上述步骤运行。无需本地编译。
 
 `cache/` 缓存上游文件并校验 SHA256，`.part` 支持续传。相同输入可复用内核构建树。失败的根目录在下次 rootfs 开始时重新创建。工作流只缓存公共下载和固定输入的 kernel.tar，不缓存已个性化系统。缓存命中时编译日志应查最初生成缓存的运行，编译器信息仍在 kernel.tar 内。若需全量复查，可删除仓库 Actions 设置中本工程的对应缓存后手动重建。
 
@@ -40,7 +42,7 @@ sudo ./build.sh verify
 ## 边界和输出
 
 - `output/kernel/` 包含 Image、DTB、Kconfig、System.map、内核模块、编译器信息和源输入摘要。Ubuntu 更新不会自动替换它。更新内核时同时核对 patches、required 和地址检查，重新构建整组组件。
-- `output/rockpis-leds_4.0.0_arm64.deb` 可以独立安装。`output/*.img` 是未压缩中间文件，验证通过后上传的是 `.img.xz` 及其校验文件。请勿把未通过验证的中间文件当成发布版。
+- `output/rockpis-leds_4.1.0_arm64.deb` 由装配过程安装到镜像内。`output/*.img` 是未压缩中间文件。单独安装包和校验文件只留在构建目录。请勿把未通过验证的中间文件当成发布版。
 - `output/reports/` 记录 GPT、引导区域、文件、编译工具、用户空间包版本、固件、服务与测试证据。`output/logs/` 保存各阶段输出，Actions 页面保留任务控制台。
 - 镜像采用固定 GPT 和文件系统标识，便于配置和核验。避免在同一台机器上连接两张该镜像的副本。每台机器的 SSH 身份和 machine-id 在启动时生成。
 - Canonical 快照固定到 20261218T000000Z，目标系统随后切回官方在线仓库。更新快照时应刷新 `rootfs/configure`、重跑验证并比对 packages.tsv。运行器版本、宿主工具包、分区内时间戳与随机元数据会变化。复现目标是相同输入与流程，不承诺字节完全一致。

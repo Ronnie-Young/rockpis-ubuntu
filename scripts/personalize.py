@@ -104,6 +104,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('image', type=Path)
     p.add_argument('public_key', type=Path, nargs='?')
+    p.add_argument('--sha256', help='SHA256 of the XZ from the GitHub Actions summary')
     group = p.add_mutually_exclusive_group()
     group.add_argument('--password', action='store_true', help='prompt twice, with no echo')
     group.add_argument('--generate-password', action='store_true', help='save a unique password locally in a 0600 file')
@@ -113,9 +114,15 @@ def main():
         p.error('Supply the downloaded .img.xz')
     if not (args.public_key or args.password or args.generate_password):
         p.error('Provide a public key, --password, or --generate-password')
-    expected = Path(str(src)+'.sha256').read_text().split()[0]
-    if sha256(src)!=expected:
-        raise ValueError('SHA256 mismatch')
+    expected = args.sha256
+    if expected is None:
+        sidecar = Path(str(src)+'.sha256')
+        if not sidecar.is_file():
+            p.error('Pass --sha256 with the digest shown in the Actions summary')
+        fields = sidecar.read_text().split(maxsplit=1)
+        expected = fields[0] if fields else ''
+    if not re.fullmatch('[0-9a-fA-F]{64}', expected) or sha256(src)!=expected.lower():
+        p.error('SHA256 mismatch')
     base=src.name[:-7]+'-local'
     out=src.with_name(base+'.img.xz')
     sums=src.with_name(out.name+'.sha256')

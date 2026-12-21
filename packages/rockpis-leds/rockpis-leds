@@ -2,7 +2,45 @@
 set -eu
 unit=rockpis-leds.service
 tool=/usr/lib/rockpis-leds/monitor
+conf=/etc/default/rockpis-leds
+manual=/run/rockpis-leds-manual
+
+# Validate the entire new file before replacing the old one. Never source it.
+save_setting() {
+    tmp=$(mktemp "$conf.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    awk -v key="$1" -v val="$2" '
+        index($0,key "=")==1 { if (seen++ == 0) print key "=" val; next }
+        { print }
+        END { if (!seen) print key "=" val }
+    ' "$conf" >"$tmp"
+    "$tool" check "$tmp"
+    chmod --reference="$conf" "$tmp"
+    mv -f "$tmp" "$conf"
+    trap - EXIT
+}
+select_mode() {
+    selected=$("$tool" resolve "$1")
+    save_setting MODE "$selected"
+    touch "$manual"
+    systemctl restart "$unit"
+    printf '已保存 LED 预设 %s\n' "$selected"
+}
 case "${1:-}" in
+    modes) "$tool" modes ;;
+    menu)
+        "$tool" modes
+        printf '当前预设 %s。输入编号或名称，直接回车取消  ' "$("$tool" mode)"
+        IFS= read -r choice || exit 0
+        if [ -n "$choice" ]; then select_mode "$choice"; fi
+        ;;
+    mode)
+        case $# in
+            1) "$tool" mode ;;
+            2) select_mode "$2" ;;
+            *) echo '用法  rockpis-leds mode [名称或编号]' >&2; exit 2 ;;
+        esac
+        ;;
     status)
         "$tool" status
         printf '服务 v4    '
@@ -10,13 +48,13 @@ case "${1:-}" in
         systemctl is-enabled "$unit" || :
         ;;
     start|restart)
-        touch /run/rockpis-leds-manual
+        touch "$manual"
         systemctl "$1" "$unit"
         ;;
     enable|disable)
         n=0
         if [ "$1" = enable ]; then n=1; fi
-        sed -i "s/^AUTOSTART=.*/AUTOSTART=$n/" /etc/default/rockpis-leds
+        save_setting AUTOSTART "$n"
         systemctl "$1" "$unit"
         ;;
     test)
@@ -28,8 +66,8 @@ case "${1:-}" in
         ;;
     stop|off|restore-default)
         systemctl stop "$unit"
-        rm -f /run/rockpis-leds-manual
+        rm -f "$manual"
         if [ "$1" = restore-default ]; then "$tool" restore-default; else "$tool" off; fi
         ;;
-    *) echo 'rockpis-leds status|start|stop|restart|enable|disable|test|off|restore-default' >&2; exit 2 ;;
+    *) echo 'rockpis-leds menu|modes|mode [名称或编号]|status|start|stop|restart|enable|disable|test|off|restore-default' >&2; exit 2 ;;
 esac

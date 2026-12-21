@@ -10,6 +10,19 @@ on:
         description: 启用实验性 4 位 SD NAND 数据盘（仍从 TF 卡启动）
         type: boolean
         default: false
+      led_mode:
+        description: LED 初始模式（io 蓝写绿读，登录后可用 sudo rockpis-leds menu 切换）
+        type: choice
+        default: io
+        options:
+          - io
+          - reverse
+          - blue
+          - green
+          - classic
+          - heartbeat
+          - power
+          - 'off'
 permissions:
   contents: read
 concurrency:
@@ -19,15 +32,20 @@ jobs:
   kernel:
     runs-on: ubuntu-24.04
     timeout-minutes: 85
+    outputs:
+      key: ${{ steps.inputs.outputs.key }}
+      digest: ${{ steps.check.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: inputs
+        run: echo "key=arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/required','dts/**','manifests/patches.sha256') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: linux
         with:
           path: output/kernel.tar
-          key: arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/required','dts/**','manifests/patches.sha256') }}
+          key: ${{ steps.inputs.outputs.key }}
       - name: Cross-compile Linux and matching modules
         if: steps.linux.outputs.cache-hit != 'true'
         run: |
@@ -37,11 +55,13 @@ jobs:
           set -o pipefail
           scripts/kernel.sh 2>&1 | tee output/logs/kernel.log
       - name: Check build inputs
+        id: check
         run: |
-          tar -xf output/kernel.tar -C output kernel/inputs.sha256
+          tar -xf output/kernel.tar -C output kernel/inputs.sha256 kernel/config
           sha256sum -c output/kernel/inputs.sha256
+          echo "digest=$(sha256sum output/kernel.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: inputs.kernel_only || failure()
         with:
           name: linux-arm64
           path: |
@@ -58,17 +78,22 @@ jobs:
     timeout-minutes: 65
     env:
       SDNAND: ${{ inputs.sdnand && '1' || '0' }}
+      LED_MODE: ${{ inputs.led_mode || 'io' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: linux-arm64
-          path: output
+          key: ${{ needs.kernel.outputs.key }}
+          path: output/kernel.tar
+          fail-on-cache-miss: true
       - name: Validate the cross-compiled inputs
+        env:
+          KERNEL_SHA256: ${{ needs.kernel.outputs.digest }}
         run: |
           test "$(uname -m)" = aarch64
+          printf '%s  output/kernel.tar\n' "$KERNEL_SHA256" | sha256sum --check -
           tar -xf output/kernel.tar -C output
           sha256sum --check output/kernel/inputs.sha256
           (cd output/kernel && sha256sum --quiet --check files.sha256)
@@ -88,33 +113,45 @@ jobs:
           python3 scripts/stock.py fetch
           scripts/rootfs.sh fetch
       - name: Assemble and verify Ubuntu 26.04 on ARM64
-        run: sudo env SDNAND="$SDNAND" ./build.sh assemble
-      - name: Upload verified image and LED package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        run: sudo env SDNAND="$SDNAND" LED_MODE="$LED_MODE" ./build.sh assemble
+      - name: Record verification results and package versions
+        run: |
+          cat output/reports/{RESULT.txt,release,compiler,layout.json,led-tests.txt,ssh-tests.txt,grow.txt,raw.sha256,downloads.sha256}
+          echo '::group::System packages and services'
+          cat output/reports/{packages.tsv,enabled.txt,firmware.sha256,builder.tsv,led-config.txt}
+          echo '::endgroup::'
+      - name: Upload only the flashable XZ file
+        id: image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rockpis-v13-ubuntu-26.04-arm64-minimal-${{ inputs.sdnand && 'sdnand-data' || 'tf' }}
+          path: output/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+          archive: false
           retention-days: 14
-          compression-level: 0
           if-no-files-found: error
-          path: |
-            output/*.img.xz
-            output/*.sha256
-            output/*.deb
-      - name: Retain the standalone LED package if later image stages fail
-        if: ${{ failure() && hashFiles('output/rockpis-leds_*_arm64.deb') != '' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: rockpis-leds-arm64
-          retention-days: 14
-          path: |
-            output/rockpis-leds_*_arm64.deb
-            output/leds.sha256
-      - name: Upload build logs and manifest even on failure
-        if: always()
+      - name: Check upload and provide a direct download
+        env:
+          URL: ${{ steps.image.outputs.artifact-url }}
+          DIGEST: ${{ steps.image.outputs.artifact-digest }}
+        run: |
+          cd output
+          file=rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+          sha256sum -c "$file.sha256"
+          test "$DIGEST" = "$(cut -d' ' -f1 "$file.sha256")"
+          {
+            printf '## [下载 %s](%s)\n\n' "$file" "$URL"
+            printf '直接用 balenaEtcher 烧录到备用 TF 卡。SD NAND=%s，LED=%s。\n\n' "$SDNAND" "$LED_MODE"
+            printf 'SHA256\n\n    %s\n\n' "$DIGEST"
+            echo '镜像已内置 LED 服务，登录后用 sudo rockpis-leds menu 切换模式。'
+            echo
+            cat reports/RESULT.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve diagnostics only on failure
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: reports
           retention-days: 14
+          if-no-files-found: warn
           path: |
             output/reports/
             output/logs/

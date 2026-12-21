@@ -1,25 +1,25 @@
 # 烧录和首次登录
 
-从 Actions 下载本次通过检查的完整 TF 镜像并解开外层 ZIP。保留 `.img.xz` 和同名 `.sha256` 在同一目录。macOS 执行 `shasum -a 256 -c rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz.sha256`，Linux 可用 `sha256sum -c`。若失败立即停止。
+从本次成功的 Actions 运行中直接下载 `.img.xz`，无需解压。macOS 执行 `shasum -a 256 rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`，Linux 可用 `sha256sum rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`。将输出与同一次运行的 Summary 中的 SHA256 逐位比对，不一致就停止。LED 程序已经装在镜像内。
 
 ## 直接烧录
 
 默认无需生成密码文件或注入公钥。使用本版公开原件，保留 BOOT 中两个空白占位文件。**第一次登录用 rock / rock 并强制改密。** 务必只在可信隔离网络首次开机。局域网中知道初始密码的人也可以先于你登录并改密。旧运行 50715331164 仅支持公钥，50718152717 支持自选密码但没有通用密码。
 
-如果希望在上电前自选密码或配置公钥，请使用下列任一可选方法。若没有此需求，直接跳到 [balenaEtcher](#balenaetcher)。
+如果希望在上电前自选密码或配置公钥，请使用下列任一可选方法。若没有此需求，直接跳到 [balenaEtcher](#balenaetcher)。下文命令中的 `SHA256值` 需替换为本次 Summary 中的 64 位摘要。早期下载件若带同名 `.sha256` 可省略 `--sha256 SHA256值`。
 
 ### 在电脑上指定密码
 
 使用 Python 3 和支持 `passwd -6` 的 OpenSSL，在工程根目录执行以下命令，将示例路径换成文件所在路径。程序会在终端隐藏输入，连续两次输入同一密码。请至少使用 12 个可打印字符，不要在命令行传入密码。
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --password
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --sha256 SHA256值 --password
 ```
 
 ### 让电脑生成密码
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --generate-password
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --sha256 SHA256值 --generate-password
 ```
 
 每次生成一个独立的随机密码，保存到镜像旁的 `*-local.ssh.txt`，权限为 0600。密码不会打印到终端。该文件只留在自己的电脑，勿上传、同步或复制进 FAT 卷。请将密码保存在密码管理器中，或登录后用 `passwd` 更改，随后删除不再需要的明文文件。
@@ -27,7 +27,7 @@ python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.i
 ### 用 SSH 公钥
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz ~/.ssh/id_ed25519.pub
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz ~/.ssh/id_ed25519.pub --sha256 SHA256值
 ```
 
 公钥参数可与任一种密码选项合用。仅传公钥时没有可用账户密码。不能放私钥。以上操作都会验证下载件的 SHA256，保存一份新的 `*-local.img.xz` 及独立校验文件。原件不变，已有个人文件不会被覆盖。给另一块板制作副本时请用新的目录和凭据。

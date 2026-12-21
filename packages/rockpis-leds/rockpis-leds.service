@@ -1,5 +1,5 @@
 [Unit]
-Description=ROCK Pi S read and write indicators
+Description=ROCK Pi S LED indicators
 After=local-fs.target systemd-modules-load.service
 StartLimitIntervalSec=0
 

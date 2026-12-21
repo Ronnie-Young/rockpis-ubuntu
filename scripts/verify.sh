@@ -97,6 +97,19 @@ grep -q '^PASS password-only SSH login' "$report/ssh-tests.txt"
 grep -q '^PASS public-key SSH login' "$report/ssh-tests.txt"
 debugfs -R 'cat /etc/shadow' "$root" | awk -F: '$1=="rock" && $2=="*" {ok=1} END {exit !ok}'
 grep -q 'PASS MMC' "$report/led-tests.txt"
+grep -q '^PASS preset routing' "$report/led-tests.txt"
+grep -q '^PASS preset CLI' "$report/led-tests.txt"
+grep -Fx $'rockpis-leds\t4.1.0\tarm64' "$report/packages.tsv"
+debugfs -R 'cat /etc/default/rockpis-leds' "$root" >"$report/led-config.txt"
+cmp "$report/led-config.txt" "$r/etc/default/rockpis-leds"
+grep -Fx "MODE=${LED_MODE:-io}" "$report/led-config.txt"
+grep -Fx 'AUTOSTART=1' "$report/led-config.txt"
+for file in usr/sbin/rockpis-leds usr/lib/systemd/system/rockpis-leds.service; do
+    debugfs -R "cat /$file" "$root" | cmp - "$r/$file"
+done
+debugfs -R 'stat /etc/systemd/system/multi-user.target.wants/rockpis-leds.service' "$root" |
+    grep -F 'Type: symlink'
+echo 'PASS installed ARM64 LED package, CLI, preset, unit and boot enablement in ext4'
 grep -q 'Pin-Priority: -1' "$r/etc/apt/preferences.d/rockpis-boot"
 if grep -Eq '^(linux-u-boot-|u-boot-|flash-kernel|linux-image-|armbian-)' "$report/packages.tsv"; then exit 1; fi
 for service in NetworkManager ssh rockpis-leds rockpis-provision rockpis-grow rockpis-zram; do

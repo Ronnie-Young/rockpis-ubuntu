@@ -1,4 +1,6 @@
 # 参数采用十进制整数。灯名对应 /sys/class/leds 下的子目录。
+# 切换预设请运行 sudo rockpis-leds menu
+MODE=io
 READ_LED=rockpis:green:power
 WRITE_LED=rockpis:blue:user
 POLL_MS=250

@@ -11,7 +11,7 @@
 | Ubuntu | [Ubuntu Base 26.04.1 ARM64](https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/)，[官方 SHA256](https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/SHA256SUMS) 为 `5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd`。由 [rootfs.sh](../scripts/rootfs.sh) 固定，解包前校验。 |
 | ARM64 软件包 | [Canonical 快照](https://snapshot.ubuntu.com/ubuntu/20261218T000000Z/dists/resolute/InRelease) 的 resolute、updates、security，main 和 universe。APT 校验官方签名和包哈希，依赖见 [rootfs/packages](../rootfs/packages)。装机后的在线仓库采用 [Canonical 的 ARM64 主归档](https://discourse.ubuntu.com/t/ubuntu-on-arm-summer-26-update/84872)。 |
 | btop 与无线固件 | [btop](https://packages.ubuntu.com/resolute/btop) 的发布仓库 arm64 条目为 1.4.6-2。核对 [linux-firmware-realtek](https://packages.ubuntu.com/resolute/linux-firmware-realtek) 的 rtw88 和 rtl_bt 文件。安装版本以当次 reports 中 apt-policy.txt、packages.tsv、firmware.sha256 为准。各包版权文件位于镜像 /usr/share/doc 下。 |
-| 工具与 LED | [工作流](../.github/workflows/build.yml) 的 Actions 用完整提交固定，运行器为 Ubuntu 24.04 和 24.04 ARM64。编译器见 compiler，装配依赖见 builder.tsv。[LED v4.0.0](../packages/rockpis-leds/) 由本仓库源码生成。 |
+| 工具与 LED | [工作流](../.github/workflows/build.yml) 的 Actions 用完整提交固定，运行器为 Ubuntu 24.04 和 24.04 ARM64。编译器见 compiler，装配依赖见 builder.tsv。[LED v4.1.0](../packages/rockpis-leds/) 由本仓库源码生成。 |
 
 ## 对照依据
 

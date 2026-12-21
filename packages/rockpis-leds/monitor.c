@@ -28,14 +28,44 @@ static int poll_ms = 250, pulse_ms = 30, hz = 4, debug = 0, automatic = 1;
 static volatile sig_atomic_t done;
 static char disk[64], statfile[PATH_MAX];
 
+// Each mask selects read (1), write (2), both (3) or no activity (0).
+typedef struct {
+    const char *name, *description;
+    int read_lamp, write_lamp;
+    const char *green_trigger, *blue_trigger;
+} Preset;
+static const Preset presets[] = {
+    {"io",        "蓝写绿读（默认）",   1, 2, NULL, NULL},
+    {"reverse",   "蓝读绿写",           2, 1, NULL, NULL},
+    {"blue",      "蓝灯读写，绿灯熄灭", 0, 3, NULL, NULL},
+    {"green",     "绿灯读写，蓝灯熄灭", 3, 0, NULL, NULL},
+    {"classic",   "蓝灯心跳，绿灯常亮", 0, 0, "default-on", "heartbeat"},
+    {"heartbeat", "蓝灯心跳，绿灯熄灭", 0, 0, NULL, "heartbeat"},
+    {"power",     "绿灯常亮，蓝灯熄灭", 0, 0, "default-on", NULL},
+    {"off",       "两灯熄灭",           0, 0, NULL, NULL}
+};
+#define NPRESETS (sizeof presets / sizeof presets[0])
+static const Preset *mode = &presets[0];
+static const Preset *lookup(const char *name) {
+    for (size_t i=0; i<NPRESETS; ++i)
+        if (!strcmp(name, presets[i].name)) return &presets[i];
+    return NULL;
+}
+static int activity(void) {
+    return mode->read_lamp | mode->write_lamp;
+}
+static int route(int bits) {
+    return ((bits & mode->read_lamp) ? 1 : 0) | ((bits & mode->write_lamp) ? 2 : 0);
+}
+
 static void quit(int sig) { (void)sig; done = 1; }
 static int valid_name(const char *s) {
     return *s && strlen(s) < sizeof(green.name) &&
         strspn(s, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:_-") == strlen(s);
 }
-static int config(void) {
-    FILE *f = fopen(CONF, "re");
-    if (!f) return errno == ENOENT ? 0 : -1;
+static int config(const char *path) {
+    FILE *f = fopen(path, "re");
+    if (!f) { perror(path); return -1; }
     char row[256];
     int rc = -1;
     while (fgets(row, sizeof row, f)) {
@@ -44,6 +74,12 @@ static int config(void) {
         char *v = strchr(row, '=');
         if (!v || !v[1]) goto bad;
         *v++ = 0;
+        if (!strcmp(row, "MODE")) {
+            const Preset *selected = lookup(v);
+            if (!selected) goto bad;
+            mode = selected;
+            continue;
+        }
         if (!strcmp(row, "READ_LED") || !strcmp(row, "WRITE_LED")) {
             if (!valid_name(v)) goto bad;
             strcpy((row[0] == 'R' ? &green : &blue)->name, v);
@@ -67,7 +103,7 @@ static int config(void) {
     rc = 0;
 bad:
     fclose(f);
-    if (rc) fprintf(stderr, "无效配置 %s\n", CONF);
+    if (rc) fprintf(stderr, "无效配置 %s\n", path);
     return rc;
 }
 static int identify(unsigned maj, unsigned min) {
@@ -163,10 +199,28 @@ static int emit(int bits, struct timespec now) {
     }
     return fail;
 }
+static int fixed_lamps(void) {
+    if (dark(&green) | dark(&blue)) return 1;
+    if (mode->green_trigger && put(&green,"trigger",mode->green_trigger)) return 1;
+    if (mode->blue_trigger && put(&blue,"trigger",mode->blue_trigger)) return 1;
+    return 0;
+}
+// Kernel triggers need neither periodic polling nor a disk device.
+static int fixed_run(void) {
+    sigset_t stop, old;
+    sigemptyset(&stop);
+    sigaddset(&stop,SIGTERM);
+    sigaddset(&stop,SIGINT);
+    if (sigprocmask(SIG_BLOCK,&stop,&old)) return 1;
+    int rc=fixed_lamps();
+    while (!rc && !done) sigsuspend(&old);
+    sigprocmask(SIG_SETMASK,&old,NULL);
+    return rc;
+}
 static int monitor(Counts prev) {
-    if (prepare(&green) || prepare(&blue)) return 1;
-    if (debug) fprintf(stderr,"%s read=%s write=%s interval=%d ms\n", disk,
-                       green.shot?"oneshot":"software",blue.shot?"oneshot":"software",poll_ms);
+    if (mode->read_lamp ? prepare(&green) : dark(&green)) return 1;
+    if (mode->write_lamp ? prepare(&blue) : dark(&blue)) return 1;
+    if (debug) fprintf(stderr,"%s mode=%s interval=%d ms\n",disk,mode->name,poll_ms);
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC,&t);
     while (!done) {
@@ -175,15 +229,33 @@ static int monitor(Counts prev) {
             Counts cur;
             if (sample(&cur)) return 1;
             clock_gettime(CLOCK_MONOTONIC,&t);
-            if (emit(events(prev,cur),t)) return 1;
+            if (emit(route(events(prev,cur)),t)) return 1;
             prev = cur;
         }
     }
     return 0;
 }
 int main(int argc,char **argv) {
-    if (argc != 2 || config()) return 2;
+    if (argc < 2) return 2;
     const char *op = argv[1];
+    if (argc == 3 && !strcmp(op,"resolve")) {
+        const char *value=argv[2];
+        const Preset *p=lookup(value);
+        if (!p && strlen(value)==1 && *value>='1' && (size_t)(*value-'1')<NPRESETS)
+            p=&presets[*value-'1'];
+        if (!p) { fprintf(stderr,"未知 LED 模式，请运行 rockpis-leds modes。\n"); return 2; }
+        puts(p->name);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(op,"check")) return config(argv[2]) ? 2 : 0;
+    if (argc != 2) return 2;
+    if (!strcmp(op,"modes")) {
+        for (size_t i=0;i<NPRESETS;++i)
+            printf("%zu  %-10s %s\n",i+1,presets[i].name,presets[i].description);
+        return 0;
+    }
+    if (config(CONF)) return 2;
+    if (!strcmp(op,"mode")) { puts(mode->name); return 0; }
     if (!strcmp(op,"enabled")) return automatic || access("/run/rockpis-leds-manual",F_OK)==0 ? 0:1;
     if (!strcmp(op,"off")) return dark(&blue) | dark(&green);
     if (!strcmp(op,"restore-default"))
@@ -201,6 +273,20 @@ int main(int argc,char **argv) {
         }
         return rc | dark(&green) | dark(&blue);
     }
+    int status = !strcmp(op,"status");
+    if (!status && strcmp(op,"run")) return 2;
+    if (status) {
+        char w[128], r[128];
+        printf("当前预设   %s  %s\n",mode->name,mode->description);
+        if (trigger(&blue,w,sizeof w) || trigger(&green,r,sizeof r)) return 1;
+        printf("%s %s\n%s %s\n",blue.name,w,green.name,r);
+        if (!activity()) return 0;
+    }
+    int rc;
+    if (!activity()) {
+        rc=fixed_run();
+        goto cleanup;
+    }
     struct stat root;
     Counts now;
     if (stat("/",&root) || identify(major(root.st_dev),minor(root.st_dev))) {
@@ -208,15 +294,13 @@ int main(int argc,char **argv) {
         return 1;
     }
     if (sample(&now)) { perror(statfile); return 1; }
-    if (!strcmp(op,"status")) {
-        char w[128], r[128];
-        if (trigger(&blue,w,sizeof w) || trigger(&green,r,sizeof r)) return 1;
-        printf("系统盘     /dev/%s\n蓝灯 写入  %s  累计 %llu 个扇区\n绿灯 读取  %s  累计 %llu 个扇区\n",
-               disk,w,now.written,r,now.read);
+    if (status) {
+        printf("系统盘     /dev/%s\n累计写入   %llu 个扇区\n累计读取   %llu 个扇区\n",
+               disk,now.written,now.read);
         return 0;
     }
-    if (strcmp(op,"run")) return 2;
-    int rc=monitor(now);
+    rc=monitor(now);
+cleanup:
     if (rc) fprintf(stderr,"LED 或统计接口不可用，将由 systemd 重试。\n");
     return rc | dark(&blue) | dark(&green);
 }
