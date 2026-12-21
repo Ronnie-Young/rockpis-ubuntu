@@ -8,7 +8,7 @@
 | 否 | 是 | TF 启动，实验性启用板载四线 SD NAND，只做枚举 |
 | 是 | 任意 | 仅 Image、模块、DTB、配置和编译信息 |
 
-ARM64 任务先检查交叉编译产物输入哈希和包内清单。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。等待两个任务都成功并且下载正确的 artifact。失败时先看第一个失败步骤和 reports 中的日志。构建缓存可能过期，手动重跑会重新获取。
+ARM64 任务先检查交叉编译产物输入哈希和包内清单。Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 的证书集合，通过 [APT 的 CAInfo](https://manpages.ubuntu.com/manpages/resolute/man1/apt-transport-https.1.html) 显式指定，保留 TLS 主机、证书和归档签名校验。装好后清除临时文件并用目标软件包刷新信任库。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。等待两个任务都成功并且下载正确的 artifact。失败时先看第一个失败步骤和 reports 中的日志。如果在 LED 打包成功后的步骤失败，可单独下载 rockpis-leds-arm64。构建缓存可能过期，手动重跑会重新获取。
 
 ## 产物和发布
 

@@ -43,3 +43,4 @@ Depends: libc6 (>= 2.34), systemd, kmod
 Description: Independent microSD read and write LEDs for Radxa ROCK Pi S
 CONTROL
 dpkg-deb --root-owner-group --build "$pkg" output/
+(cd output && sha256sum ./rockpis-leds_*_arm64.deb >leds.sha256)

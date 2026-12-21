@@ -8,6 +8,8 @@
 - [GitHub Actions 50705863124](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50705863124) 的 kernel 作业成功。提交 7f58c13，aarch64-linux-gnu-gcc 13.3.0，Linux 6.18.70-rockpis-v13。产物为 15816712 B ARM64 Image、37389 B DTB、76 个 .ko 和对应配置。读取回传产物确认 text_offset=0、运行大小 0xf80000、flags=0xa 和 MMC、LED、PHY、串口节点。哈希见 [kernel-7f58c13.sha256](../manifests/kernel-7f58c13.sha256)。
 - 已查到 Ubuntu ARM64 Universe 的 btop 1.4.6-2、Realtek 固件包中的 rtw88/rtw8723d_fw.bin.zst 及蓝牙固件。包目录存在不等于目标系统已安装。
 
+- [首次完整流程 50714743738](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50714743738/job/156493304922) 在 ARM64 上复核了内核缓存、Radxa 原件、固件、Ubuntu Base 和 FAT 文件。LED 模拟测试通过，dpkg-deb 已生成 arm64 包。随后在获取 Ubuntu 快照的 InRelease 时 TLS 校验失败，退出码 100。该次任务未生成整盘镜像，首次运行的 LED 包未单独上传。后续追加临时 CA 路径和失败时保留 LED 包的步骤，结果以新运行日志为准。
+
 ## 完整镜像关卡
 
 本记录不预填尚未执行的结果。每次运行查看对应 reports 的 RESULT.txt、layout.json、gpt.txt、initramfs.txt、vermagic.txt、packages.tsv、led-tests.txt、grow.txt 和日志。完整流程要求 SHA、FAT/ext4、GPT 双份、引导区、内核标志、地址上界、模块、两份 DTB、initramfs、主机密钥清除、公钥初始化重试、服务、SSH、DHCP、btop、LED 模拟、压缩解压比对全部通过。增长测试用临时文件和模拟 sysfs，不写物理设备。完整构建是否成功以实际运行记录为准。静态检查和 ARM64 运行器都不等于实机启动。

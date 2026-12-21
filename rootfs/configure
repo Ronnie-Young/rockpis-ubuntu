@@ -18,10 +18,21 @@ Components: main universe
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
 SOURCES
 echo 'Acquire::Retries "4";' > /etc/apt/apt.conf.d/80rockpis
-apt-get -o APT::Update::Error-Mode=any update
-apt-get -y --no-install-recommends upgrade
+# Bootstrap HTTPS before the target has installed ca-certificates and its symlinks.
+ca=/run/rockpis-builder-ca.pem
+test -s "$ca"
+test -s /usr/share/keyrings/ubuntu-archive-keyring.gpg
+bootstrap_apt() {
+    apt-get -o "Acquire::https::CAInfo=$ca" -o Acquire::https::Verify-Peer=true \
+        -o Acquire::https::Verify-Host=true "$@"
+}
+bootstrap_apt -o APT::Update::Error-Mode=any update
+bootstrap_apt -y --no-install-recommends upgrade
 mapfile -t packages < <(tr ' ' '\n' <packages | sed '/^$/d')
-apt-get -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb
+bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb
+rm -f "$ca"
+update-ca-certificates --fresh
+test -s /etc/ssl/certs/ca-certificates.crt
 apt-cache policy btop linux-firmware-realtek systemd libc6 > apt-policy.txt
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > packages.tsv
 sed -i 's|^URIs: .*|URIs: https://archive.ubuntu.com/ubuntu/|' "$src"

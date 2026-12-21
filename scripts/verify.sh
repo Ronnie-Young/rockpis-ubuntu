@@ -87,6 +87,8 @@ grep -q 'method=auto' "$r/etc/NetworkManager/system-connections/ethernet.nmconne
 [[ $(readlink "$r/etc/systemd/system/ssh.socket") == /dev/null ]]
 test ! -L "$r/etc/systemd/system/ssh.service.requires/ssh.socket"
 test ! -e "$r/var/lib/rockpis/ssh-seeded"
+test ! -e "$r/run/rockpis-builder-ca.pem"
+test -s "$r/etc/ssl/certs/ca-certificates.crt"
 grep -q 'passwordauthentication no' "$report/sshd-effective.txt"
 grep -q 'PASS MMC' "$report/led-tests.txt"
 grep -q 'Pin-Priority: -1' "$r/etc/apt/preferences.d/rockpis-boot"

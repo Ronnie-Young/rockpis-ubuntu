@@ -27,7 +27,6 @@ UUID=$BOOT_UUID /boot vfat ro,nofail,noexec,nodev,nosuid,umask=0077,x-systemd.de
 EOF
 rm -f "$r/etc/resolv.conf"
 cp -L /etc/resolv.conf "$r/etc/resolv.conf"
-install -Dm644 /etc/ssl/certs/ca-certificates.crt "$r/etc/ssl/certs/ca-certificates.crt"
 if [[ $(uname -m) = x86_64 ]]; then
     test -e /proc/sys/fs/binfmt_misc/qemu-aarch64
     grep -q 'flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64
@@ -41,6 +40,9 @@ cleanup() {
 trap cleanup EXIT
 mount -t tmpfs tmpfs "$r/dev"
 mount -t tmpfs tmpfs "$r/run"
+# Keep the runner's CA bundle out of the finished filesystem.
+install -m0644 /etc/ssl/certs/ca-certificates.crt "$r/run/rockpis-builder-ca.pem"
+test -s "$r/run/rockpis-builder-ca.pem"
 mount -t proc -o nosuid,nodev,noexec proc "$r/proc"
 mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$r/sys"
 for dev in null zero urandom random tty; do

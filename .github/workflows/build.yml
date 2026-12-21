@@ -100,6 +100,15 @@ jobs:
             output/*.img.xz
             output/*.sha256
             output/*.deb
+      - name: Retain the standalone LED package if later image stages fail
+        if: ${{ failure() && hashFiles('output/rockpis-leds_*_arm64.deb') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rockpis-leds-arm64
+          retention-days: 14
+          path: |
+            output/rockpis-leds_*_arm64.deb
+            output/leds.sha256
       - name: Upload build logs and manifest even on failure
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
