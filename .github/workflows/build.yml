@@ -1,0 +1,48 @@
+name: ROCK Pi S V1.3
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_only:
+        description: Only cross-compile and validate the kernel
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: linux
+        with:
+          path: output/kernel.tar
+          key: arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/required','dts/**','manifests/patches.sha256') }}
+      - name: Cross-compile Linux and matching modules
+        if: steps.linux.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross build-essential bc flex bison libssl-dev libelf-dev kmod device-tree-compiler
+          mkdir -p output/logs
+          set -o pipefail
+          scripts/kernel.sh 2>&1 | tee output/logs/kernel.log
+      - name: Check build inputs
+        run: |
+          tar -xf output/kernel.tar -C output kernel/inputs.sha256
+          sha256sum -c output/kernel/inputs.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: linux-arm64
+          path: |
+            output/kernel.tar
+            output/kernel/config
+            output/logs/
+          retention-days: 7
+          if-no-files-found: warn

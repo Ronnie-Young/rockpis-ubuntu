@@ -1,0 +1,3 @@
+40432278eb3bbe6029e9dcb6563cb80f2c5730a3360c9db93202bf5efaf1aea9  rk3308-add-tsadc-driver.patch
+9f9de53690bc6d241da81cf0e033ecd44ab88f65f1cdf5aa95e751420a482bea  rk3308-dts-thermal-zones.patch
+2e4c64c74bba214388dc103cdec4420db8880c7dfbcad0062536147491236b0f  rk3308-fix-10mbit-ethernet.patch
