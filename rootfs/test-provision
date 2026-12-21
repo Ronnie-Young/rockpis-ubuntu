@@ -25,6 +25,11 @@ cut -d' ' -f1-2 /run/probe.pub | cmp - "$a"
 locked
 test -f /etc/sudoers.d/90-rock
 # Use the key-only account to exercise sudo without any password in the test.
+printf '\n' | runuser -u rock -- sudo -n set-hardware >/run/hardware-menu
+grep -Fx 'ROCK Pi S V1.3 hardware settings' /run/hardware-menu
+grep -F 'USB/IP' /run/hardware-menu
+test ! -e /etc/rockpis-gadget
+echo 'PASS sudo set-hardware opens as rock and leaves defaults intact'
 cp /etc/default/rockpis-leds /run/led-before
 printf '\n' | runuser -u rock -- sudo -n set-leds >/run/led-menu
 grep -Fx 'ROCK Pi S LED settings' /run/led-menu

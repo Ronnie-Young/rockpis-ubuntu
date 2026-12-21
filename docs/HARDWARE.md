@@ -14,6 +14,7 @@
 | Ethernet | ff4e0000，RMII 时钟输出，RTL8201F，PHY 地址 1。旧 MAC 用 snps,reset-gpio 与 0/50000/50000 µs。新 PHY 子节点使用 GPIO0_A7 低有效、复位和释放各 50 ms。主线 DWMAC、Realtek PHY 内置，加入 Armbian 的 10 Mbps 时钟修复，100/10 Mbps 都需测试。 |
 | 无线和蓝牙 | 原理图和旧 DT 为 RTL8723DS。SDIO ff4a0000，GPIO0_A2 低有效复位、A0 唤醒，主线 mmc-pwrseq-simple、rtw88_8723ds。UART4 为蓝牙，GPIO4_B3 使能、B2/B4 唤醒，H5、RTL、BlueZ。用 SDIO ID 和 dmesg 最终确认装配。 |
 | USB | 主线启用 EHCI/OHCI Host、Innosilicon USB2 PHY、DWC2 OTG 默认 peripheral，沿用 GPIO0_C5 电源开关。未自动启用 USB 网络共享。 |
+| 排针和外设 | 见[外设配置表与恢复方法](PERIPHERALS.md)。可选配置默认不占用 SPI、额外串口或传感器地址。 |
 | 串口 | UART0 ff0a0000 为新系统 serial0，UART2 ff0c0000 为旧 U-Boot 内置 DT 的 stdout。分段接线见[故障定位](TROUBLESHOOTING.md)。 |
 | 热管理和复位 | RK3308 TSADC ff1f0000 和两个热区使用固定 Armbian 补丁，硬件关断走 CRU，保留主线 DesignWare watchdog ff080000，未自动喂狗。温度标定和降频待测。 |
 | 双灯 | GPIO0_A5 蓝、A6 绿，高有效。开关型 GPIO。旧 max_brightness=255 不代表有 PWM 调光。 |

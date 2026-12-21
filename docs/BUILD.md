@@ -12,6 +12,12 @@
 
 Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 的证书集合，通过 [APT 的 CAInfo](https://manpages.ubuntu.com/manpages/resolute/man1/apt-transport-https.1.html) 显式指定，保留 TLS 主机、证书和归档签名校验。装好后清除临时文件并用目标软件包刷新信任库。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。两个任务均成功后下载成品。失败时先看第一个失败步骤，装配阶段失败还会尽量保留 reports 供排查。
 
+## 外设与工具
+
+内核任务检查 [必需配置](../configs/required)，用 `DTC_FLAGS=-@` 保留设备树符号，将同一校验过的 Linux 源码中的 tools/usb/usbip 交给 ARM64 任务。[装配脚本](../scripts/hardware.sh) 用运行器的 autotools、libtool 和 libudev-dev 编译 usbip 和 usbipd，目标系统保留运行库。GPIO、I²C、SPI、IIO、ALSA、传感器和设备树工具由 Ubuntu 安装。软件包清单和编译工具版本在当次工作流日志中。
+
+[生成脚本](../scripts/overlays.py) 从同一份[配置表](../hardware/profiles.py)生成 DTBO。板端用 fdtoverlay 合并成完整 DTB，以兼容旧 U-Boot，默认不合并。每次装配由 [verify.sh](../scripts/verify.sh) 从 FAT 和 ext4 回读检查，执行[外设测试](../tests/hardware.py)。修改内核选项、BSP 或引脚配置后要完整重跑。仅运行 kernel 任务不能覆盖打包和外设测试。
+
 ## 产物和发布
 
 [Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。完整构建使用 [upload-artifact 的单文件上传](https://github.com/actions/upload-artifact#upload-an-individual-file-unzipped)，只交付可烧录的 `.img.xz`，保留 14 天。上传后比对 Actions 文件摘要和本次镜像 SHA256，在 Summary 显示下载链接和校验值。验证与软件版本见 image 任务的 Record verification results and package versions。显式选择 kernel_only 时只给内核包，保留 7 天。

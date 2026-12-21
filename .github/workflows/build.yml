@@ -135,7 +135,7 @@ jobs:
         run: sudo env SDNAND="$SDNAND" LED_MODE="$LED_MODE" ./build.sh assemble
       - name: Record verification results and package versions
         run: |
-          cat output/reports/{RESULT.txt,release,compiler,layout.json,led-tests.txt,ssh-tests.txt,grow.txt,raw.sha256,downloads.sha256}
+          cat output/reports/{RESULT.txt,release,compiler,layout.json,led-tests.txt,hardware-tests.txt,ssh-tests.txt,grow.txt,raw.sha256,downloads.sha256}
           echo '::group::System packages and services'
           cat output/reports/{packages.tsv,enabled.txt,firmware.sha256,builder.tsv,led-config.txt}
           echo '::endgroup::'
@@ -226,6 +226,8 @@ jobs:
             echo "2. 在可信隔离网络接入网线，上电后从路由器查询 rockpis 的 IP。执行 \`ssh -t rock@设备IP\`。"
             echo "3. 初始密码为 \`rock\`，首次登录必须修改。提示 Current password 时再输入一次 \`rock\`，然后输入两次新密码。改密前不要向公网开放 SSH。"
             printf "4. 运行 \`sudo set-leds\` 切换八种 LED 预设。此镜像的初始模式为 \`%s\`。\n\n" "$LED_MODE"
+            echo "5. 用 \`sudo set-hardware\` 配置[排针、传感器和 USB]($repo/blob/$GITHUB_SHA/docs/PERIPHERALS.md)。USB Gadget 和 USB/IP 默认关闭，外设待实机验证。"
+            echo
             printf 'SHA256\n\n    %s  %s\n\n' "$SHA256" "$FILE"
             printf '[烧录说明](%s/blob/%s/docs/FLASHING.md) · [组件来源](%s/blob/%s/manifests/SOURCES.md) · [构建记录](%s/actions/runs/%s)\n' \
               "$repo" "$GITHUB_SHA" "$repo" "$GITHUB_SHA" "$repo" "$GITHUB_RUN_ID"

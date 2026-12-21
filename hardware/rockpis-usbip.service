@@ -1,0 +1,10 @@
+[Unit]
+Description=ROCK Pi S USB/IP server for isolated trusted networks
+After=network.target
+
+[Service]
+Type=simple
+ExecStartPre=/usr/sbin/modprobe usbip-host
+ExecStart=/usr/sbin/usbipd -4
+ProtectHome=yes
+NoNewPrivileges=yes

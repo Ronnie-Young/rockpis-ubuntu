@@ -25,6 +25,14 @@
 
 [运行 50722115294](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50722115294) 对应 434ecde。完整构建和静态验证通过，Actions 仅有一个 87305484 B 的 XZ，实测文件头和 SHA256 均已核对。LED 4.1.0 的八种预设、旧版中文菜单、保存和取消、空闲与并发读写模拟通过。ext4 中的 LED 单元、可执行文件、默认 io 模式和自启链接已回读。这一版使用 `sudo rockpis-leds menu`。4.1.1 起测试通过 rock 账户执行 `sudo -n set-leds`，检查英文菜单和取消行为。
 
+[运行 50724624596](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50724624596) 对应 0e37fbb。[v26.04-rc1](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc1) 的 kernel、image、release 均已成功。下载的 XZ 为 87303844 B，SHA256 为 `17615a8a4cf75409d28ee5136a99673fc291523488d192737347e02b2c3791ea`。解压后 SHA256 为 `e288bed452a6beafbb470f63c84ba2bf3fb8a60557c23102a3aa83516a5ed1d5`。该版本提供 LED 英文菜单，外设菜单在后续版本引入。
+
+## 外设验证范围
+
+[新增测试](../tests/hardware.py)对两份实际 FAT 中的基础树分别合并 39 项预设和三组组合，核对 pinctrl 引用、GPIO bank、偏移、复用、地址、控制台和存储。逐对检查 741 种组合，测试配置冲突、取消和恢复默认。设备管理脚本测试只操作临时目录。另检查 USB 默认关闭、演示存储文件、HID 描述符、USB/IP 拒绝开启、ARM64 工具执行、普通用户 sudo 菜单和 ext4 内文件。结果见对应工作流的 image 日志。
+
+实机另需依照[外设说明](PERIPHERALS.md)，逐个确认 GPIO、UART 回环、I²C 读数、SPI CS0、PWM 波形、I²S 采放和 ADC，检查 USB 设备枚举及 USB/IP 连接与断开。启用后复测冷启、串口、网络、灯和 TF 读写。未验证硬件电气、传感器精度或长时间运行。
+
 ## 完整镜像关卡
 
 本记录不预填尚未执行的结果。完整构建只上传 XZ，摘要记录提交对应的下载校验值。查看 image 任务中的验证输出、软件清单和服务列表。构建目录保留 output/reports，装配失败时尽量上传诊断信息。LED 4.1 的检查还包括八种预设、CLI、配置持久化、实际 ext4 中的可执行文件与启用链接。完整流程要求 SHA、FAT/ext4、GPT 双份、引导区、内核标志、地址上界、模块、两份 DTB、initramfs、主机密钥清除、公钥初始化重试、服务、SSH、DHCP、btop、LED 模拟、压缩解压比对全部通过。增长测试用临时文件和模拟 sysfs，不写物理设备。完整构建是否成功以实际运行记录为准。静态检查和 ARM64 运行器都不等于实机启动。

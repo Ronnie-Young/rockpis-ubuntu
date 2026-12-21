@@ -63,6 +63,18 @@ target() {
         SYSTEMD_OFFLINE=1 chroot "$r" "$@"
 }
 target /bin/bash /tmp/rockpis-build/configure
+scripts/hardware.sh
+target systemctl enable rockpis-gadget.service rockpis-spi.service
+target systemctl list-unit-files --state=enabled > "$depot/enabled.txt"
+target usbip version
+target usbipd --version
+target python3 -B -c 'import gpiod, spidev, smbus'
+target /usr/sbin/set-hardware list | tee output/reports/hardware-menu.txt
+for cmd in gpioinfo gpioget gpioset i2cdetect spi-config spi-pipe sensors iio_info arecord aplay fdtoverlay fdtget fdtput; do
+    # $1 is a positional parameter inside the target chroot.
+    # shellcheck disable=SC2016
+    target /bin/sh -c 'command -v "$1"' sh "$cmd"
+done
 # Only use a canonical name returned by the installed monitor in the image.
 mode=$(target /usr/lib/rockpis-leds/monitor resolve "${LED_MODE:-io}")
 [[ $mode == "${LED_MODE:-io}" ]]
@@ -84,7 +96,7 @@ echo RESUME=none > "$r/etc/initramfs-tools/conf.d/resume"
 target mkinitramfs -o /boot/initrd.img "$release"
 cp "$r/boot/initrd.img" work/initrd.img
 rm -f "$r/boot/initrd.img" "$r/boot/config-$release" "$r/boot/System.map-$release"
-target systemd-analyze verify --man=no ssh.service NetworkManager.service rockpis-leds.service rockpis-grow.service rockpis-provision.service rockpis-zram.service
+target systemd-analyze verify --man=no ssh.service NetworkManager.service rockpis-leds.service rockpis-grow.service rockpis-provision.service rockpis-zram.service rockpis-gadget.service rockpis-spi.service rockpis-usbip.service
 target btop --version
 # Login tests modify shadow and SSH credentials only in a throwaway copy.
 cleanup

@@ -11,9 +11,8 @@ read -r bus clk cmd <<<"$(fdtget -t x "$dt" "$node" pinctrl-0)"
 [[ $bus == "$(fdtget -t x "$dt" "$pins/emmc-bus8" phandle)" ]]
 [[ $clk == "$(fdtget -t x "$dt" "$pins/emmc-clk" phandle)" ]]
 [[ $cmd == "$(fdtget -t x "$dt" "$pins/emmc-cmd" phandle)" ]]
-# Allocate a fresh handle for the existing Kbuild group. Do not claim D4..7.
-next=$(dtc -q -I dtb -O dts "$dt" | python3 -c 'import re,sys; print(hex(max(int(v,0) for v in re.findall(r"\bphandle = <(0x[0-9a-f]+)>",sys.stdin.read()))+1))')
-fdtput -t x "$dt" "$pins/emmc-bus4" phandle "$next"
+# The kernel DTB is built with -@, so keep its existing symbol and phandle.
+next=$(fdtget -t x "$dt" "$pins/emmc-bus4" phandle)
 fdtput -t x "$dt" "$node" pinctrl-0 "$next" "$clk" "$cmd"
 fdtput -t i "$dt" "$node" bus-width 4
 fdtput -t i "$dt" "$node" max-frequency 50000000

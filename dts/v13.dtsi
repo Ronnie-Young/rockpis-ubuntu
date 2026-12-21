@@ -20,3 +20,28 @@
     status = "okay";
 };
 &uart0 { status = "okay"; };
+// Keep the UART1 overlay limited to TX/RX, leaving UART2 M0 alone.
+&uart1 { pinctrl-0 = <&uart1_xfer>; };
+&i2s_8ch_2 { #sound-dai-cells = <0>; };
+
+// V1.3 header I2S0. Address, IRQ and DMA from Radxa 58431d38f8f3.
+// Use the upstream rockchip,i2s-tdm binding, not the BSP clock extension.
+/ {
+    i2s_8ch_0: i2s@ff300000 {
+        compatible = "rockchip,rk3308-i2s-tdm";
+        reg = <0 0xff300000 0 0x1000>;
+        interrupts = <GIC_SPI 48 IRQ_TYPE_LEVEL_HIGH>;
+        clocks = <&cru SCLK_I2S0_8CH_TX>, <&cru SCLK_I2S0_8CH_RX>,
+                 <&cru HCLK_I2S0_8CH>;
+        clock-names = "mclk_tx", "mclk_rx", "hclk";
+        dmas = <&dmac1 0>, <&dmac1 1>;
+        dma-names = "tx", "rx";
+        resets = <&cru SRST_I2S0_8CH_TX_M>, <&cru SRST_I2S0_8CH_RX_M>;
+        reset-names = "tx-m", "rx-m";
+        rockchip,grf = <&grf>;
+        rockchip,trcm-sync-tx-only;
+        #sound-dai-cells = <0>;
+        pinctrl-names = "default";
+        status = "disabled";
+    };
+};

@@ -16,6 +16,7 @@
 4. 使用 balenaEtcher 把完整的 `.img.xz` 烧入备用卡，插网线并上电。在路由器查找主机 rockpis，执行 `ssh -t rock@设备IP`。
 5. **用户名 rock，初始密码 rock，首次登录必须修改。** 看到 Current password 时再输入一次 rock，随后输入两次新密码。如断开连接，用新密码重新登录。sudo 也使用新密码。具体见[首次开机](docs/FIRST_BOOT.md)。
 6. **LED 服务已经预装并开机启用。** 默认蓝灯指示写入，绿灯指示读取。运行 `sudo set-leds` 即可打开英文菜单切换[八种模式](docs/LED_CONTROL.md)，重启后保留。
+7. **含外设菜单的镜像**可用 `sudo set-hardware` 配置 [GPIO、I²C、SPI、PWM、UART、I²S、传感器、USB Gadget 和 USB/IP](docs/PERIPHERALS.md)。先验证默认配置能启动。引脚选择在重启后生效，USB 功能默认关闭。早期 rc1 无此外设菜单。
 
 初始凭据是公开的。请在可信、隔离的局域网完成首次登录，不要提前把 SSH 暴露到公网。也可以在烧录前[自行设置密码或公钥](docs/FLASHING.md)，跳过通用初始密码。提交 47c31fb 和 d954713 的早期构建没有这个默认密码。
 
@@ -24,6 +25,7 @@
 | 需要查什么 | 文档 |
 |---|---|
 | 板型、引脚、可选板载存储 | [硬件](docs/HARDWARE.md) |
+| 外设配置、引脚冲突与恢复 | [外设菜单](docs/PERIPHERALS.md) |
 | 原始镜像拆解、哈希、加载地址 | [启动链](docs/BOOT_ANALYSIS.md) · [清单](manifests/stock.json) |
 | Armbian 差异、启动故障排序 | [兼容性](docs/COMPATIBILITY.md) |
 | 单步构建与重现 | [构建](docs/BUILD.md) · [来源](manifests/SOURCES.md) |

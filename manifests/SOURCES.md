@@ -13,6 +13,10 @@
 | btop 与无线固件 | [btop](https://packages.ubuntu.com/resolute/btop) 的发布仓库 arm64 条目为 1.4.6-2。核对 [linux-firmware-realtek](https://packages.ubuntu.com/resolute/linux-firmware-realtek) 的 rtw88 和 rtl_bt 文件。安装版本以当次 reports 中 apt-policy.txt、packages.tsv、firmware.sha256 为准。各包版权文件位于镜像 /usr/share/doc 下。 |
 | 工具与 LED | [工作流](../.github/workflows/build.yml) 的 Actions 用完整提交固定，运行器为 Ubuntu 24.04 和 24.04 ARM64。编译器见 compiler，装配依赖见 builder.tsv。[LED v4.1.1](../packages/rockpis-leds/) 由本仓库源码生成。 |
 
+## 外设
+
+排针依据 [Radxa 双排编号](https://docs.radxa.com/en/rockpi/rockpis/hardware/pin-gpio) 和 V1.3 原理图。I²S0 寄存器、IRQ、DMA 参照 [58431d38 的 rk3308.dtsi](https://github.com/radxa/kernel/blob/58431d38f8f36c01b8e44da9d0d27cbfe0502cfd/arch/arm64/boot/dts/rockchip/rk3308.dtsi)。控制器绑定、时钟、复位和 pinctrl 以 Linux 6.18.70 源码为准。外设选择表、合并校验及 USB 配置见 [hardware](../hardware/)。USB/IP 工具来自同一 Linux 归档的 tools/usb/usbip。设备树、gpiod、i2c-tools、spi-tools、ALSA、IIO、传感器及 Python 接口来自上述 Ubuntu 快照。
+
 ## 对照依据
 
 - Radxa 旧 Wiki 的[入门](https://wiki.radxa.com/RockpiS/getting_started)、[下载](https://wiki.radxa.com/RockpiS/downloads)、[Ubuntu](https://wiki.radxa.com/RockpiS/Ubuntu)、[BSP](https://wiki.radxa.com/RockpiS/dev/Debian)、[分区](https://wiki.radxa.com/RockpiS/partitions)、[硬件版本](https://wiki.radxa.com/RockpiS/hardware/revisions)和[串口说明](https://wiki.radxa.com/RockpiS/dev/serial-console)。另查[新文档](https://docs.radxa.com/en/rockpi/rockpis)和 [V1.3 原理图](https://dl.radxa.com/rockpis/docs/hw/ROCK-PI-S_v13_sch_200910.pdf)，PDF SHA256 为 `65ea7e18b071b9201508444bba859287699cc91f00a183d8e50dbf94d2967c3f`。

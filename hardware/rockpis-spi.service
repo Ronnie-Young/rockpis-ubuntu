@@ -1,0 +1,14 @@
+[Unit]
+Description=Bind only explicitly selected ROCK Pi S SPI headers to spidev
+After=systemd-modules-load.service local-fs.target
+ConditionPathExists=/proc/device-tree/chosen/rockpis,profiles
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/set-hardware --bind-spi
+TimeoutStartSec=20
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

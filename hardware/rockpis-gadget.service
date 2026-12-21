@@ -1,0 +1,17 @@
+[Unit]
+Description=ROCK Pi S USB gadget selected by set-hardware
+After=local-fs.target systemd-modules-load.service sys-kernel-config.mount
+Wants=sys-kernel-config.mount
+ConditionPathExists=/etc/rockpis-gadget
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/set-hardware --start-gadget
+ExecStop=/usr/sbin/set-hardware --stop-gadget
+TimeoutStartSec=20
+NoNewPrivileges=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

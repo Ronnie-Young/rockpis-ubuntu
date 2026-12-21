@@ -73,7 +73,7 @@ debugfs -R 'cat /etc/fstab' "$root" > "$report/fstab"
 grep -F "UUID=$ROOT_UUID / ext4" "$report/fstab"
 grep -F "UUID=$BOOT_UUID /boot vfat" "$report/fstab"
 debugfs -R 'cat /usr/lib/os-release' "$root" | grep -E '^VERSION_ID="?26[.]04"?$'
-for file in usr/bin/btop usr/sbin/sshd usr/sbin/NetworkManager usr/lib/rockpis-leds/monitor usr/lib/systemd/systemd; do
+for file in usr/bin/btop usr/sbin/sshd usr/sbin/NetworkManager usr/lib/rockpis-leds/monitor usr/lib/systemd/systemd usr/sbin/usbip usr/sbin/usbipd; do
     debugfs -R "dump /$file work/elf" "$root"
     cmp "work/elf" "$r/$file"
     readelf -h work/elf | grep -F AArch64
@@ -105,6 +105,22 @@ cmp "$report/led-config.txt" "$r/etc/default/rockpis-leds"
 grep -Fx "MODE=${LED_MODE:-io}" "$report/led-config.txt"
 grep -Fx 'AUTOSTART=1' "$report/led-config.txt"
 grep -q '^PASS sudo set-leds' "$report/ssh-tests.txt"
+grep -q '^PASS sudo set-hardware' "$report/ssh-tests.txt"
+python3 tests/hardware.py | tee "$report/hardware-tests.txt"
+test ! -e "$r/etc/rockpis-gadget"
+test ! -e "$r/etc/systemd/system/multi-user.target.wants/rockpis-usbip.service"
+test ! -e work/check/rockchip/extra.dtb
+if mdir -i "$fat" ::/rockchip/extra.dtb &>/dev/null || mdir -i "$fat" ::/rockchip/extrasd.dtb &>/dev/null; then exit 1; fi
+for file in usr/sbin/set-hardware usr/lib/rockpis/hardware/{profiles,usb}.py etc/systemd/system/rockpis-{gadget,spi,usbip}.service; do
+    debugfs -R "cat /$file" "$root" | cmp - "$r/$file"
+done
+for dtbo in work/overlays/*.dtbo; do
+    debugfs -R "cat /usr/share/rockpis-hardware/overlays/${dtbo##*/}" "$root" | cmp - "$dtbo"
+done
+for mod in i2c-dev spi-rockchip spidev usb_f_acm usb_f_ecm usb_f_hid usb_f_rndis usb_f_ncm usb_f_mass_storage usb_f_midi usb_f_uac1 usb_f_uac2 usbip-core vhci-hcd usbip-host ch341 cp210x ftdi_sio cdc-acm w1-gpio w1_therm; do
+    modinfo -b "$PWD/$r" -k "$v" -F filename "$mod"
+done
+echo 'PASS installed hardware command, overlays, modules, USB/IP binaries and opt-in services'
 debugfs -R 'stat /usr/sbin/rockpis-leds' "$root" | grep -F 'Type: symlink'
 for file in usr/sbin/set-leds usr/lib/systemd/system/rockpis-leds.service; do
     debugfs -R "cat /$file" "$root" | cmp - "$r/$file"
@@ -114,7 +130,7 @@ debugfs -R 'stat /etc/systemd/system/multi-user.target.wants/rockpis-leds.servic
 echo 'PASS installed ARM64 LED package, CLI, preset, unit and boot enablement in ext4'
 grep -q 'Pin-Priority: -1' "$r/etc/apt/preferences.d/rockpis-boot"
 if grep -Eq '^(linux-u-boot-|u-boot-|flash-kernel|linux-image-|armbian-)' "$report/packages.tsv"; then exit 1; fi
-for service in NetworkManager ssh rockpis-leds rockpis-provision rockpis-grow rockpis-zram; do
+for service in NetworkManager ssh rockpis-leds rockpis-provision rockpis-grow rockpis-zram rockpis-gadget rockpis-spi; do
     test -L "$r/etc/systemd/system/multi-user.target.wants/$service.service"
 done
 cp "$k"/{config,inputs.sha256,compiler,release,files.sha256} "$report/"

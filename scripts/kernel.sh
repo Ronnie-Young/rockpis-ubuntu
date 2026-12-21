@@ -30,7 +30,7 @@ while read -r flag; do
     grep -Fxq "CONFIG_$flag" "$out/config" || { echo "Missing CONFIG_$flag" >&2; exit 1; }
 done < configs/required
 target=rockchip/rk3308-rock-pi-s.dtb
-make -C "$src" -j"$jobs" "$target"
+make -C "$src" -j"$jobs" DTC_FLAGS=-@ "$target"
 cp "$src/arch/arm64/boot/dts/$target" "$out/"
 make -C "$src" -j"$jobs" Image modules
 make -C "$src" -s kernelrelease > "$out/release"
@@ -41,6 +41,9 @@ mods="$out/modules/lib/modules/$(cat "$out/release")"
 rm -f "$mods/build" "$mods/source"
 cp "$src/arch/arm64/boot/Image" "$out/"
 cp "$src/System.map" "$out/"
+# Transfer the matching USB/IP userspace sources to the ARM64 job.
+rm -rf -- "$out/usbip"
+cp -a "$src/tools/usb/usbip" "$out/"
 cp "$src/COPYING" "$out/"
 cp -a "$src/LICENSES" "$out/"
 "${CROSS_COMPILE:-}gcc" --version > "$out/compiler"

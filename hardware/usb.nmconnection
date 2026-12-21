@@ -1,0 +1,14 @@
+[connection]
+id=ROCK Pi S USB gadget
+type=ethernet
+interface-name=usb0
+autoconnect=true
+autoconnect-priority=100
+[ethernet]
+cloned-mac-address=preserve
+[ipv4]
+method=link-local
+never-default=true
+[ipv6]
+method=link-local
+never-default=true
