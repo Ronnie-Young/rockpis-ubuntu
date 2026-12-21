@@ -37,6 +37,12 @@
 
 本记录不预填尚未执行的结果。完整构建只上传 XZ，摘要记录提交对应的下载校验值。查看 image 任务中的验证输出、软件清单和服务列表。构建目录保留 output/reports，装配失败时尽量上传诊断信息。LED 4.1 的检查还包括八种预设、CLI、配置持久化、实际 ext4 中的可执行文件与启用链接。完整流程要求 SHA、FAT/ext4、GPT 双份、引导区、内核标志、地址上界、模块、两份 DTB、initramfs、主机密钥清除、公钥初始化重试、服务、SSH、DHCP、btop、LED 模拟、压缩解压比对全部通过。增长测试用临时文件和模拟 sysfs，不写物理设备。完整构建是否成功以实际运行记录为准。静态检查和 ARM64 运行器都不等于实机启动。
 
+## v26.04-rc2
+
+[运行 50738383271](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50738383271) 对应 e06c882。交叉编译、镜像验证和[预发布](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc2)通过。共 125 个模块。两种基础设备树分别通过 39 项单独配置和三组组合验证。XZ 为 99087740 B，SHA256 为 `7972112b881800ca3c60d9fb7aec26977dc31396c550f88cecccfe85387f8db7`。解压后整盘 SHA256 为 `f02a73ca7d1cdba6bd8e1b6857a21490cf6335f5963e34759f0d8c1c9f811a65`。
+
+后续新增的[实机检查工具](BOARD_CHECK.md)可直接用于这版镜像，工具随源码提供。开发机可执行 `python3 -B tests/test_board_check.py` 跑模拟测试，不需要开发板，也不替代以下验收。
+
 ## 真实 V1.3 验收单
 
 以下均待实机执行。记录板号、TF 型号、电源规格、镜像和个性化文件 SHA256、串口日志、运行时长和结果。请勿使用旧卡进行写入实验。
