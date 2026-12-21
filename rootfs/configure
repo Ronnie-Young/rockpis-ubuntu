@@ -54,7 +54,7 @@ install -d /run/sshd
 ssh-keygen -A
 /usr/sbin/sshd -t
 /usr/sbin/sshd -T > sshd-effective.txt
-for option in 'permitrootlogin no' 'passwordauthentication no' 'kbdinteractiveauthentication no' 'pubkeyauthentication yes' 'port 22' 'authenticationmethods publickey'; do
+for option in 'permitrootlogin no' 'passwordauthentication yes' 'permitemptypasswords no' 'kbdinteractiveauthentication no' 'pubkeyauthentication yes' 'port 22' 'authenticationmethods any' 'allowusers rock'; do
     grep -Fxi "$option" sshd-effective.txt
 done
 install -Dm600 ethernet.nmconnection /etc/NetworkManager/system-connections/ethernet.nmconnection

@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Personalize a verified compressed image without mounting it or touching a card."""
+"""Enroll a password, an SSH key, or both in a new local image. Never modify a card."""
 import argparse
+import getpass
 import hashlib
 import lzma
+import os
 from pathlib import Path
+import re
+import secrets
 import shutil
 import struct
 import subprocess
 import tempfile
 
 OFFSET = 16777216
+SEEDS = {'rock.pub': b'ROCK    PUB', 'rock.pwd': b'ROCK    PWD'}
 
 
-def seed_offset(f):
+def seed_offset(f, name='rock.pub'):
     f.seek(OFFSET)
     b = f.read(512)
     if b[54:62] != b'FAT16   ' or b[510:] != b'\x55\xaa':
@@ -25,68 +30,128 @@ def seed_offset(f):
     f.seek(start)
     root = f.read(count*32)
     for i in range(0, len(root), 32):
-        if root[i:i+11] == b'ROCK    PUB':
+        if root[i:i+11] == SEEDS[name]:
             first, size = struct.unpack_from('<HI', root, i+26)
             pos = start + len(root) + (first-2)*2048
             if first < 2 or size != 2048 or pos + 2048 > 128*1024*1024:
                 raise ValueError('Unsafe seed location')
             f.seek(pos)
-            if f.read(2048).strip():
-                raise ValueError('Refusing to replace an existing public key')
+            if f.read(2048) != b' '*2047+b'\n':
+                raise ValueError('Refusing to replace a nonblank '+name)
             return pos
-    raise ValueError('Missing rock.pub')
+    raise ValueError('Missing '+name+' in this image')
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument('image', type=Path)
-    p.add_argument('public_key', type=Path)
-    args = p.parse_args()
-    src = args.image
-    if not src.is_file() or not src.name.endswith('.img.xz') or not args.public_key.is_file():
-        p.error('Supply the downloaded .img.xz and one OpenSSH public key')
-    data = args.public_key.read_bytes().strip()
+def public_key(path):
+    if not path.is_file() or path.stat().st_size > 8192:
+        raise ValueError('Expected one OpenSSH public key')
+    data = path.read_bytes().strip()
     fields = data.split()
     if len(data.splitlines()) != 1 or len(fields)<2 or fields[0] not in (
             b'ssh-ed25519', b'ssh-rsa', b'ecdsa-sha2-nistp256', b'ecdsa-sha2-nistp384', b'ecdsa-sha2-nistp521'):
-        p.error('Expected a single OpenSSH public key without options')
-    subprocess.run(['ssh-keygen','-lf',args.public_key],check=True)
-    seed = b' '.join(fields[:2])+b'\n'
-    if len(seed)>2048:
-        p.error('Public key too long')
-    expected = Path(str(src)+'.sha256').read_text().split()[0]
-    h = hashlib.sha256()
-    with src.open('rb') as f:
+        raise ValueError('Expected one OpenSSH public key without options')
+    subprocess.run(['ssh-keygen', '-lf', path.resolve()], check=True, stdout=subprocess.DEVNULL)
+    value = b' '.join(fields[:2])+b'\n'
+    if len(value)>2048:
+        raise ValueError('Public key too long')
+    return value
+
+
+def password_record(password):
+    data = password.encode('utf-8')
+    if not password.isprintable() or len(password)<12 or len(data)>120:
+        raise ValueError('Use at least 12 printable characters, at most 120 UTF-8 bytes')
+    value = subprocess.run(['openssl', 'passwd', '-6', '-stdin'], input=data+b'\n',
+                           stdout=subprocess.PIPE, check=True).stdout.strip()
+    if not re.fullmatch(rb'\$6\$[a-zA-Z0-9./]{1,16}\$[a-zA-Z0-9./]{86}', value):
+        raise ValueError('OpenSSL did not produce a SHA-512 crypt record')
+    return value+b'\n'
+
+
+def sha256(path):
+    with path.open('rb') as f:
+        h=hashlib.sha256()
         for block in iter(lambda:f.read(1048576),b''):
             h.update(block)
-    if h.hexdigest()!=expected:
-        raise ValueError('SHA256 mismatch')
-    out = src.with_name(src.name[:-7]+'-local.img.xz')
-    if out.exists() or out.is_symlink():
-        p.error('Destination already exists')
-    with tempfile.TemporaryDirectory(dir=src.parent) as directory:
-        path = Path(directory)/'personal.img.xz'
-        with lzma.open(src,'rb') as f, lzma.open(path,'wb',preset=2) as dst:
-            pos = seed_offset(f)
-            f.seek(0)
-            remaining = pos
-            while remaining:
-                chunk=f.read(min(1048576,remaining))
+    return h.hexdigest()
+
+
+def write_image(src, dst, seeds):
+    with lzma.open(src,'rb') as f, lzma.open(dst,'wb',preset=2) as out:
+        entries = sorted((seed_offset(f, name), value) for name, value in seeds.items())
+        f.seek(0)
+        for pos, value in entries:
+            if pos < f.tell() or len(value)>2048:
+                raise ValueError('Overlapping seed data')
+            while f.tell()<pos:
+                chunk=f.read(min(1048576,pos-f.tell()))
                 if not chunk:
                     raise EOFError()
-                dst.write(chunk)
-                remaining-=len(chunk)
-            f.read(2048)
-            dst.write(seed.ljust(2048,b' '))
-            shutil.copyfileobj(f,dst,1048576)
-        with path.open('rb') as f:
-            h=hashlib.sha256()
-            for block in iter(lambda:f.read(1048576),b''):
-                h.update(block)
-        with Path(str(out)+'.sha256').open('x') as sums:
-            sums.write(f'{h.hexdigest()}  {out.name}\n')
-        path.rename(out)
-    print('Etcher:',out)
+                out.write(chunk)
+            if f.read(2048) != b' '*2047+b'\n':
+                raise ValueError('Seed changed during processing')
+            out.write(value.ljust(2048,b' '))
+        shutil.copyfileobj(f,out,1048576)
+    with lzma.open(dst,'rb') as f:
+        for pos, value in entries:
+            f.seek(pos)
+            if f.read(2048)!=value.ljust(2048,b' '):
+                raise ValueError('Seed readback failed')
+
+
+def main():
+    os.umask(0o077)
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('image', type=Path)
+    p.add_argument('public_key', type=Path, nargs='?')
+    group = p.add_mutually_exclusive_group()
+    group.add_argument('--password', action='store_true', help='prompt twice, with no echo')
+    group.add_argument('--generate-password', action='store_true', help='save a unique password locally in a 0600 file')
+    args = p.parse_args()
+    src = args.image
+    if not src.is_file() or not src.name.endswith('.img.xz'):
+        p.error('Supply the downloaded .img.xz')
+    if not (args.public_key or args.password or args.generate_password):
+        p.error('Provide a public key, --password, or --generate-password')
+    expected = Path(str(src)+'.sha256').read_text().split()[0]
+    if sha256(src)!=expected:
+        raise ValueError('SHA256 mismatch')
+    base=src.name[:-7]+'-local'
+    out=src.with_name(base+'.img.xz')
+    sums=src.with_name(out.name+'.sha256')
+    note=src.with_name(base+'.ssh.txt')
+    for item in (out,sums,note):
+        if item.exists() or item.is_symlink():
+            p.error('Refusing to overwrite '+item.name)
+    seeds = {}
+    if args.public_key:
+        seeds['rock.pub'] = public_key(args.public_key)
+    if args.password:
+        if not os.isatty(0):
+            p.error('Use an interactive terminal for --password')
+        password=getpass.getpass('rock 的新密码（至少 12 个字符） ')
+        if password!=getpass.getpass('再次输入密码 '):
+            p.error('Passwords do not match')
+        seeds['rock.pwd']=password_record(password)
+    elif args.generate_password:
+        password=secrets.token_urlsafe(18)
+        seeds['rock.pwd']=password_record(password)
+    with tempfile.TemporaryDirectory(dir=src.parent) as directory:
+        path=Path(directory)/'personal.img.xz'
+        write_image(src,path,seeds)
+        digest=sha256(path)
+        if args.generate_password:
+            with note.open('x',encoding='utf-8') as f:
+                f.write(f'对应镜像  {out.name}\n用户名  rock\n密码  {password}\n\n'
+                        '在路由器中查看 rockpis 的 IP。运行 ssh rock@实际IP，在 Password: 后粘贴密码并回车。\n'
+                        '输入时屏幕不会显示字符。sudo 也用同一密码。可用 passwd 修改密码。\n'
+                        '仅供这张卡使用，请保密。修改密码后不要再使用本文件中的旧密码。\n')
+            print('本地登录信息',note)
+        with sums.open('x') as f:
+            f.write(f'{digest}  {out.name}\n')
+        # The temporary file and the destination share a filesystem. Never replace an existing file.
+        os.link(path,out)
+    print('Etcher',out)
 
 
 if __name__=='__main__':

@@ -1,25 +1,43 @@
-# 烧录和离线公钥注入
+# 烧录和首次登录
 
-在 Actions 页面下载完整镜像的 ZIP 并解开。把 `.img.xz` 和 `.sha256` 放在相同目录。macOS 使用 `shasum -a 256 -c rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz.sha256`，Linux 可用 `sha256sum -c`。若失败立即停止。
+从 Actions 下载本次通过检查的完整 TF 镜像并解开外层 ZIP。保留 `.img.xz` 和同名 `.sha256` 在同一目录。macOS 执行 `shasum -a 256 -c rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz.sha256`，Linux 可用 `sha256sum -c`。若失败立即停止。
 
-## 在烧录前准备密钥
+## 选择登录方式
 
-只使用自己掌握私钥的 OpenSSH 公钥。如果没有，可执行 `ssh-keygen -t ed25519 -f ~/.ssh/rockpis_v13` 并设置私钥口令。不要覆盖已有密钥。在工程根目录执行，文件路径可为绝对路径。
+公开下载的原件没有预置可用密码或个人公钥。请在首次启动前选一种方式设置凭据。**已经拿到个人 `*-local.img.xz` 及对应登录信息时，直接跳到烧录步骤。** 首个测试构建 50715331164 只支持公钥，密码功能需下载更新版本。
+
+### 在电脑上指定密码
+
+使用 Python 3 和支持 `passwd -6` 的 OpenSSL，在工程根目录执行以下命令，将示例路径换成文件所在路径。程序会在终端隐藏输入，连续两次输入同一密码。请至少使用 12 个可打印字符，不要在命令行传入密码。
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz ~/.ssh/rockpis_v13.pub
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --password
 ```
 
-脚本检查原件 SHA256、单行公钥和专用 FAT16 占位文件，仅向**新的**压缩文件写公钥，保留原件。输出的 `*-local.img.xz` 和 SHA256 只留本机。该步骤不需要编译器、管理员权限或挂载磁盘。若没有足够空间，使用下一种方式。
+### 让电脑生成密码
 
-## 在烧录后准备密钥
+```bash
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --generate-password
+```
 
-也可直接烧录下载的原始 `.img.xz`。弹出后重新插入新卡，在可见的 FAT 卷 BOOT 根目录，用自己的一行 OpenSSH 公钥完整覆盖空白的 `rock.pub`。确保文件名没有附加 .txt。只放公钥，不能放私钥或密码。首次导入成功后再次替换此文件不会覆盖现有授权。
+每次生成一个独立的随机密码，保存到镜像旁的 `*-local.ssh.txt`，权限为 0600。密码不会打印到终端。该文件只留在自己的电脑，勿上传、同步或复制进 FAT 卷。请将密码保存在密码管理器中，或登录后用 `passwd` 更改，随后删除不再需要的明文文件。
+
+### 用 SSH 公钥
+
+```bash
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz ~/.ssh/id_ed25519.pub
+```
+
+公钥参数可与任一种密码选项合用。仅传公钥时没有可用账户密码。不能放私钥。以上操作都会验证下载件的 SHA256，保存一份新的 `*-local.img.xz` 及独立校验文件。原件不变，已有个人文件不会被覆盖。给另一块板制作副本时请用新的目录和凭据。
+
+### 直接烧录公开原件后设置
+
+若电脑空间有限，可以先烧录未个性化的原件，弹出再插入新卡，在 BOOT 卷根目录覆盖空占位文件。公钥写入 `rock.pub`。密码仅以 SHA-512 crypt 格式的哈希写入 `rock.pwd`。在 macOS 上先确认正确的 BOOT 卷，再执行 `openssl passwd -6 > /Volumes/BOOT/rock.pwd` 并按提示输入两次密码。禁止写明文，文件名不要带 .txt。Linux 上替换为实际挂载路径。首次成功导入后替换文件不再生效。
 
 ## balenaEtcher
 
-1. 保留原系统卡并取下，插入另一张质量可靠的 TF 卡，建议至少 8 GB。断开不相关的外置存储。
-2. Flash from file 选择准备好的 .img.xz。确认目标的容量和名称，再开始烧录并等待校验。不要选择 ZIP、kernel.tar、内核 Image 或本机磁盘。
-3. 如有必要完成 FAT 公钥步骤。系统若提示格式化未知 ext4 分区，选择取消。安全弹出，断电插入 ROCK Pi S，接上网线，再用稳定电源上电。
-4. 在路由器里找 rockpis。扩容和生成密钥可能需要几分钟。首次登录命令为 `ssh -i ~/.ssh/rockpis_v13 rock@设备地址`。没有配公钥时不要尝试通用密码，请断电后检查 FAT 文件。
-5. 需要回退时关机断电，取出测试卡换回原卡。不要更新旧卡的引导区或环境变量。
+1. 取下并妥善保存正常的旧卡。插入另一张可靠的 TF 卡，建议至少 8 GB。断开不相关的外置存储。
+2. 在 Flash from file 选择准备好的 `*-local.img.xz`。若采用上面的 FAT 手动设置方式则选择原件。确认目标容量和名称，再开始烧录并等待校验。不要选 ZIP、kernel.tar、内核 Image 或本机磁盘。
+3. 必要时完成 FAT 设置。如果系统提示格式化未知 ext4 分区，选择取消。安全弹出，断电插入 ROCK Pi S，接上网线后再上电。
+4. 在路由器 DHCP 列表查找 rockpis。扩容和生成密钥可能需要几分钟。在可信网络核实主机指纹，运行 `ssh rock@实际IP`。密码模式在 Password 提示后粘贴密码并回车，终端不会显示密码字符。公钥模式可指定 `ssh -i ~/.ssh/id_ed25519 rock@实际IP`。
+5. 回退时关机断电，取出测试卡换回原卡。不要更新旧卡的引导区或环境变量。

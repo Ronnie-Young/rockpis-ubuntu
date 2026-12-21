@@ -38,22 +38,25 @@ cleanup() {
     done
 }
 trap cleanup EXIT
-mount -t tmpfs tmpfs "$r/dev"
-mount -t tmpfs tmpfs "$r/run"
+mount_target() {
+    mount -t tmpfs tmpfs "$r/dev"
+    mount -t tmpfs tmpfs "$r/run"
+    mount -t proc -o nosuid,nodev,noexec proc "$r/proc"
+    mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$r/sys"
+    for dev in null zero urandom random tty; do
+        touch "$r/dev/$dev"
+        mount --bind "/dev/$dev" "$r/dev/$dev"
+    done
+    mkdir -p "$r/dev"/{pts,shm}
+    mount -t devpts devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 "$r/dev/pts"
+    ln -s pts/ptmx "$r/dev/ptmx"
+    ln -s /proc/self/fd "$r/dev/fd"
+    mount -t tmpfs tmpfs "$r/dev/shm"
+}
+mount_target
 # Keep the runner's CA bundle out of the finished filesystem.
 install -m0644 /etc/ssl/certs/ca-certificates.crt "$r/run/rockpis-builder-ca.pem"
 test -s "$r/run/rockpis-builder-ca.pem"
-mount -t proc -o nosuid,nodev,noexec proc "$r/proc"
-mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$r/sys"
-for dev in null zero urandom random tty; do
-    touch "$r/dev/$dev"
-    mount --bind "/dev/$dev" "$r/dev/$dev"
-done
-mkdir -p "$r/dev"/{pts,shm}
-mount -t devpts devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 "$r/dev/pts"
-ln -s pts/ptmx "$r/dev/ptmx"
-ln -s /proc/self/fd "$r/dev/fd"
-mount -t tmpfs tmpfs "$r/dev/shm"
 target() {
     env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
         SYSTEMD_OFFLINE=1 chroot "$r" "$@"
@@ -66,18 +69,31 @@ mkdir -p "$r/etc/initramfs-tools/conf.d"
 install -m644 output/kernel/config "$r/boot/config-$release"
 install -m644 output/kernel/System.map "$r/boot/System.map-$release"
 target depmod -a "$release"
-echo -e 'MODULES=list\nCOMPRESS=gzip\nBUSYBOX=y' > "$r/etc/initramfs-tools/conf.d/rockpis"
+# The UUID in fstab does not exist on the runner. Tell the Ubuntu fsck hook
+# which checker to pack instead of probing the builder for a root device.
+printf '%s\n' MODULES=list COMPRESS=gzip BUSYBOX=y FSTYPE=ext4 >"$r/etc/initramfs-tools/conf.d/rockpis"
 echo RESUME=none > "$r/etc/initramfs-tools/conf.d/resume"
 target mkinitramfs -o /boot/initrd.img "$release"
 cp "$r/boot/initrd.img" work/initrd.img
 rm -f "$r/boot/initrd.img" "$r/boot/config-$release" "$r/boot/System.map-$release"
 target systemd-analyze verify --man=no ssh.service NetworkManager.service rockpis-leds.service rockpis-grow.service rockpis-provision.service rockpis-zram.service
 target btop --version
+# Login tests modify shadow and SSH credentials only in a throwaway copy.
+cleanup
+real=$r
+r=$(mktemp -d "$PWD/work/provision-check.XXXXXXXX")
+cp -a --reflink=auto "$real/." "$r/"
+chmod 755 "$r"
+mount_target
+touch "$r/run/test-copy"
 mount -t tmpfs tmpfs "$r/boot"
-target /bin/bash /tmp/rockpis-build/test-provision
-rm -rf -- "$depot"
+env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 SYSTEMD_OFFLINE=1 \
+    unshare --net chroot "$r" /bin/bash /tmp/rockpis-build/test-provision | tee output/reports/ssh-tests.txt
 cleanup
 trap - EXIT
+rm -rf --one-file-system -- "$r"
+r=$real
+rm -rf -- "$depot"
 test ! -s "$r/etc/machine-id"
 ! compgen -G "$r/etc/ssh/ssh_host_*" >/dev/null || exit 1
 test ! -e "$r/home/rock/.ssh/authorized_keys"

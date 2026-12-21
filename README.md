@@ -4,17 +4,17 @@
 
 板主确认可用的 [Radxa 下载页](https://wiki.radxa.com/RockpiS/downloads)上，Ubuntu Bionic 链接实际为 Focal。已比对该页 Debian Buster 和 Ubuntu 的两份原件，发现它们的三段引导、内核和板级 DTB 均相同。
 
-**验收状态**　[首轮云端内核构建](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50705863124)成功。完整镜像以对应运行的 `image` 任务和 `reports/RESULT.txt` 为准。尚无 V1.3 真机启动记录。请保留可用旧卡，用另一张卡测试。
+**验收状态**　[首轮云端内核构建](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50705863124)和[首个 TF 完整镜像](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50715331164)均已通过对应构建与静态检查。首版启动早期 fsck 限制及后续补充见[测试报告](docs/TEST_REPORT.md)。每版以该次 `image` 任务和 `reports/RESULT.txt` 为准。等待 V1.3 实机测试。请保留可用旧卡，用另一张卡测试。
 
 ## 获取和使用
 
 1. 进入 [Actions → ROCK Pi S V1.3](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/workflows/build.yml)，点击 **Run workflow**，选 main，默认两个选项都不勾。推送和 PR 都不会触发构建。
 2. `kernel` 在 x86_64 交叉编译或恢复同一配置的缓存。`image` 在 ARM64 上安装用户空间，生成磁盘文件并回读校验。只勾选 `kernel_only` 会跳过打包。板载存储选项只对完整镜像有效。
 3. 在这次运行页面底部的 **Artifacts** 下载 `rockpis-v13-ubuntu-26.04-arm64-minimal-tf` 和 `reports`。解开外层 ZIP。前者包含 `.img.xz`、SHA256 与独立的 LED 包。内核包 `linux-arm64` 不能直接烧录。镜像和报告保留 14 天，内核产物保留 7 天。没有自动发布 Release。
-4. **首次启动前配置自己的 SSH 公钥。** 可以在烧录前运行下列命令，也可以使用 [烧录说明](docs/FLASHING.md) 中的 FAT 分区方式。不要提交密钥、诊断包或个人镜像。
+4. **烧录前设置密码或公钥。** 下面会提示输入自己选择的密码。也可使用 `--generate-password` 生成本地 0600 登录文件，或传入公钥路径。见[烧录说明](docs/FLASHING.md)。不要提交凭据、诊断包或个人镜像。
 
 ```bash
-python3 scripts/personalize.py rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz ~/.ssh/id_ed25519.pub
+python3 scripts/personalize.py rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --password
 ```
 
 选择生成的 `*-local.img.xz` 用 balenaEtcher 烧入备用 TF 卡。插好网线启动，查找 DHCP 主机 rockpis，执行 `ssh rock@设备地址`。没有通用密码。首次登录后请阅读 [初始化和权限](docs/FIRST_BOOT.md)。

@@ -21,11 +21,11 @@ cp output/kernel/rk3308-rock-pi-s.dtb "$dt.dtb"
 scripts/sdnand.sh "$dt.dtb" "$dt-sdnand.dtb"
 sed "s/@ROOT_PART@/$ROOT_PART/g" configs/boot.cmd >work/fat/boot.cmd
 mkimage -C none -A arm -T script -n 'ROCK Pi S V1.3' -d work/fat/boot.cmd work/fat/boot.scr
-# Fixed-size placeholder lets the offline personalizer replace one FAT cluster.
-python3 -c "open('work/fat/rock.pub','wb').write(b' '*2047+b'\\n')"
+# Each optional login seed has a dedicated cluster and is blank in the public image.
+for seed in rock.pub rock.pwd; do printf '%2047s\n' '' >"work/fat/$seed"; done
 truncate -s 112M "$fat"
 mkfs.fat -F 16 -S 512 -s 4 -h 32768 -n BOOT -i "${BOOT_UUID/-/}" "$fat"
-mcopy -i "$fat" -s work/fat/{boot.scr,boot.cmd,rock.pub,Image,initrd.img,rockchip} ::/
+mcopy -i "$fat" -s work/fat/{boot.scr,boot.cmd,rock.pub,rock.pwd,Image,initrd.img,rockchip} ::/
 if [[ ${SDNAND:-0} == 1 ]]; then
     echo 'Enable only the optional four-bit onboard device' >work/sdnand.on
     mcopy -i "$fat" work/sdnand.on ::/

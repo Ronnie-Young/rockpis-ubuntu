@@ -1,9 +1,11 @@
 #!/bin/bash
 set -euo pipefail
+export LC_ALL=C
+umask 077
 key=/boot/rock.pub
+password=/boot/rock.pwd
 dest=/home/rock/.ssh/authorized_keys
 state=/var/lib/rockpis/ssh-seeded
-umask 077
 ssh-keygen -A
 for f in /etc/ssh/ssh_host_*_key; do
     ssh-keygen -y -P '' -f "$f" >/dev/null
@@ -18,25 +20,45 @@ if [[ -e $dest || -L $dest ]]; then
     mark_seeded
     exit 0
 fi
-if ! mountpoint -q /boot || [[ ! -f $key ]] || (( $(stat -c %s "$key") > 8192 )); then
-    echo 'Add one public key to rock.pub on the FAT volume and reboot.' >&2
+if ! mountpoint -q /boot; then
+    echo 'No FAT boot volume mounted, skipping SSH enrollment.' >&2
     exit 0
 fi
 tmp=$(mktemp /run/rock-key.XXXXXX)
 trap 'rm -f -- "$tmp"' EXIT
-if ! awk '
+has_key=0
+if [[ -f $key ]] && (( $(stat -c %s "$key") <= 8192 )) && awk '
     NF {
         if (++seen > 1 || $1 !~ /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521))$/ ||
             $2 !~ /^[A-Za-z0-9+\/=]+$/) exit 1
         print $1, $2
     }
     END {if (seen!=1) exit 1}
-' < <(tr -d '\r' < "$key") > "$tmp" || ! ssh-keygen -lf "$tmp" >/dev/null; then
-    echo 'rock.pub is blank or invalid. Password login stays disabled.' >&2
+' < <(tr -d '\r' < "$key") > "$tmp" && ssh-keygen -lf "$tmp" >/dev/null 2>&1; then
+    has_key=1
+fi
+# Only one SHA-512 crypt record. Never evaluate a shell fragment or accept plaintext.
+hash=
+pattern='^[$]6[$][a-zA-Z0-9./]{1,16}[$][a-zA-Z0-9./]{86}$'
+if [[ -f $password ]] && (( $(stat -c %s "$password") <= 2048 )); then
+    hash=$(awk 'NF {if (++seen>1 || NF!=1) exit 1; print $1}' "$password") || hash=
+    if [[ ! $hash =~ $pattern ]]; then hash=; fi
+fi
+if [[ -z $hash && $has_key == 0 ]]; then
+    echo 'No valid rock.pub or rock.pwd. No login credential imported.' >&2
     exit 0
 fi
-install -d -o rock -g rock -m 0700 /home/rock/.ssh
-install -o rock -g rock -m 0600 "$tmp" "$dest.new"
-mv -T "$dest.new" "$dest"
-sync -f "$dest"
+if [[ -n $hash ]]; then
+    # The ordinary Ubuntu sudo group rule now requires the user's own password.
+    rm -f /etc/sudoers.d/90-rock
+    printf 'rock:%s\n' "$hash" | chpasswd -e
+    unset hash
+    sync -f /etc/shadow
+fi
+if (( has_key )); then
+    install -d -o rock -g rock -m 0700 /home/rock/.ssh
+    install -o rock -g rock -m 0600 "$tmp" "$dest.new"
+    mv -T "$dest.new" "$dest"
+    sync -f "$dest"
+fi
 mark_seeded

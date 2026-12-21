@@ -1,19 +1,29 @@
 #!/bin/bash
+# Run in a disposable copy of the rootfs with a private network and temporary /boot.
 set -euo pipefail
-# Private tmpfs on /boot, no real host keys or user input.
+umask 077
 mountpoint -q /boot
-[[ -e /tmp/rockpis-build/target ]]
+[[ -e /tmp/rockpis-build/target && -f /run/test-copy ]]
+[[ $(readlink /proc/1/ns/net) != "$(readlink /proc/self/ns/net)" ]]
+ip link set lo up
 p=/usr/lib/rockpis/provision
 a=/home/rock/.ssh/authorized_keys
-rm -f /etc/ssh/ssh_host_*
+state=/var/lib/rockpis/ssh-seeded
+locked() { awk -F: '$1=="rock" && $2=="*" {ok=1} END {exit !ok}' /etc/shadow; }
+locked
 printf 'command="false" ssh-ed25519 not-a-key\n' >/boot/rock.pub
+printf 'not-a-hash\n' >/boot/rock.pwd
 "$p"
 test ! -e "$a"
+test ! -e "$state"
+locked
 ssh-keygen -q -N '' -t ed25519 -f /run/probe
 cp /run/probe.pub /boot/rock.pub
 "$p"
 test "$(stat -c '%a:%U' "$a")" = 600:rock
 cut -d' ' -f1-2 /run/probe.pub | cmp - "$a"
+locked
+test -f /etc/sudoers.d/90-rock
 sha256sum "$a" /etc/ssh/ssh_host_*_key >/run/before
 : >/boot/rock.pub
 "$p"
@@ -22,7 +32,40 @@ rm -f "$a"
 cp /run/probe.pub /boot/rock.pub
 "$p"
 test ! -e "$a"
-rm -f /var/lib/rockpis/ssh-seeded /etc/ssh/ssh_host_*
-rmdir /home/rock/.ssh
-test ! -s /etc/machine-id
-echo 'PASS empty or invalid seed, valid key, retry, host key stability, removal'
+echo 'PASS invalid seed, key only, retry, host key stability, key revocation'
+rm -f "$state"
+: >/boot/rock.pub
+openssl rand -hex 20 >/run/pass
+openssl passwd -6 -stdin </run/pass >/boot/rock.pwd
+"$p"
+test -f "$state"
+test ! -e "$a"
+test ! -e /etc/sudoers.d/90-rock
+awk -F: '$1=="rock" {print $2}' /etc/shadow | cmp - /boot/rock.pwd
+sha256sum /etc/shadow >/run/enrolled
+openssl rand -hex 20 | openssl passwd -6 -stdin >/boot/rock.pwd
+"$p"
+sha256sum -c /run/enrolled
+visudo -cf /etc/sudoers
+install -d -m755 /run/sshd
+printf '#!/bin/sh\nexec cat /run/pass\n' > /run/ask
+chmod 700 /run/ask
+printf '[127.0.0.1]:2222 ' > /run/known_hosts
+cat /etc/ssh/ssh_host_ed25519_key.pub >> /run/known_hosts
+/usr/sbin/sshd -D -e -p 2222 -o ListenAddress=127.0.0.1 -o HostKey=/etc/ssh/ssh_host_ed25519_key &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
+for _ in {1..50}; do
+    if ss -H -lnt | grep -q '127.0.0.1:2222'; then break; fi
+    sleep .1
+done
+opts=(-T -F /dev/null -p 2222 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/known_hosts -o ConnectTimeout=10)
+export SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/ask DISPLAY=none
+ssh "${opts[@]}" -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 rock@127.0.0.1 'id -un' </dev/null | grep -Fx rock
+echo 'PASS password-only SSH login, one-time password import and sudo configuration'
+rm -f "$state"
+cp /run/probe.pub /boot/rock.pub
+openssl passwd -6 -stdin </run/pass >/boot/rock.pwd
+"$p"
+ssh "${opts[@]}" -i /run/probe -o BatchMode=yes -o IdentitiesOnly=yes -o PreferredAuthentications=publickey rock@127.0.0.1 'id -un' </dev/null | grep -Fx rock
+echo 'PASS public-key SSH login with password support enabled'

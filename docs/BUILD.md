@@ -12,11 +12,11 @@ ARM64 任务先检查交叉编译产物输入哈希和包内清单。Ubuntu Base
 
 ## 产物和发布
 
-[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。当前工作流没有写仓库权限，也不创建标签。若要对外发布，先核实运行提交、输出摘要、再分发条件和实机状态。应从通过验证的同一次运行中选取未注入公钥的 .img.xz、同名 .sha256、LED 包、包摘要和验证报告。未经实机验收时建议明确标记为 Pre-release，列出板型、存储方案、SSH 公钥配置方法和待测项。
+[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。当前工作流没有写仓库权限，也不创建标签。若要对外发布，先核实运行提交、输出摘要、再分发条件和实机状态。应从通过验证的同一次运行中选取未注入密码或公钥的 .img.xz、同名 .sha256、LED 包、包摘要和验证报告。未经实机验收时建议明确标记为 Pre-release，列出板型、存储方案、SSH 凭据配置方法和待测项。
 
 ## 隔离 Linux
 
-需要约 15 GiB 以上可用空间，建议 4 核和 6 GiB 内存。使用一次性的 Ubuntu 24.04 虚拟机，允许创建私有挂载命名空间和 chroot。x86_64 主机还需要 qemu-user-static 的 aarch64 binfmt 处理器带 F 标记。使用 root 只限这台隔离机，避免在存有业务数据的主机上直接运行。工作目录不要包含设备节点、符号链接或其它挂载点。
+需要约 15 GiB 以上可用空间，建议 4 核和 6 GiB 内存。使用一次性的 Ubuntu 24.04 虚拟机，允许创建私有挂载和网络命名空间以及 chroot。SSH 登录测试只使用根文件系统的临时副本和隔离网络中的回环接口。x86_64 主机还需要 qemu-user-static 的 aarch64 binfmt 处理器带 F 标记。使用 root 只限这台隔离机，避免在存有业务数据的主机上直接运行。工作目录不要包含设备节点、符号链接或其它挂载点。
 
 ```bash
 sudo ./build.sh prepare

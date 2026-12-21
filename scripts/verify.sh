@@ -21,7 +21,7 @@ e2fsck -fn "$root"
 rm -rf work/check
 mkdir work/check
 mkdir work/check/rockchip
-for file in Image boot.scr boot.cmd rock.pub initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb; do
+for file in Image boot.scr boot.cmd rock.pub rock.pwd initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb; do
     mcopy -i "$fat" "::/$file" "work/check/$file"
 done
 if mdir -i "$fat" ::/sdnand.on &>/dev/null; then mcopy -i "$fat" ::/sdnand.on work/check/sdnand.on; fi
@@ -66,7 +66,7 @@ test -f "$r/usr/lib/firmware/rtw88/rtw8723d_fw.bin.zst"
 test -f "$r/usr/lib/firmware/rtl_bt/rtl8723d_fw.bin.zst"
 find "$r/usr/lib/firmware" -type f -exec sha256sum {} + >"$report/firmware.sha256"
 lsinitramfs work/initrd.img >"$report/initramfs.txt"
-for pat in '^(\./)?init$' 'scripts/local$' 'systemd-udevd$|/udevd$|/udevadm$' 'wait-for-root$' "modules/$v/modules.builtin"; do
+for pat in '^(\./)?init$' 'scripts/local$' 'systemd-udevd$|/udevd$|/udevadm$' 'wait-for-root$' '/fsck$' '/fsck[.]ext4$' '/e2fsck$' '/logsave$' "modules/$v/modules.builtin"; do
     grep -Eq "$pat" "$report/initramfs.txt" || { echo "initramfs missing: $pat"; exit 1; }
 done
 debugfs -R 'cat /etc/fstab' "$root" > "$report/fstab"
@@ -89,7 +89,12 @@ test ! -L "$r/etc/systemd/system/ssh.service.requires/ssh.socket"
 test ! -e "$r/var/lib/rockpis/ssh-seeded"
 test ! -e "$r/run/rockpis-builder-ca.pem"
 test -s "$r/etc/ssl/certs/ca-certificates.crt"
-grep -q 'passwordauthentication no' "$report/sshd-effective.txt"
+grep -q '^passwordauthentication yes$' "$report/sshd-effective.txt"
+grep -q '^permitemptypasswords no$' "$report/sshd-effective.txt"
+grep -q '^permitrootlogin no$' "$report/sshd-effective.txt"
+grep -q '^PASS password-only SSH login' "$report/ssh-tests.txt"
+grep -q '^PASS public-key SSH login' "$report/ssh-tests.txt"
+debugfs -R 'cat /etc/shadow' "$root" | awk -F: '$1=="rock" && $2=="*" {ok=1} END {exit !ok}'
 grep -q 'PASS MMC' "$report/led-tests.txt"
 grep -q 'Pin-Priority: -1' "$r/etc/apt/preferences.d/rockpis-boot"
 if grep -Eq '^(linux-u-boot-|u-boot-|flash-kernel|linux-image-|armbian-)' "$report/packages.tsv"; then exit 1; fi
@@ -103,4 +108,5 @@ xz --format=xz -t "$img.xz.tmp"
 xz --format=xz -dc "$img.xz.tmp" | cmp - "$img"
 mv "$img.xz.tmp" "$img.xz"
 (cd output && sha256sum "$IMAGE.img.xz" >"$IMAGE.img.xz.sha256" && sha256sum -c "$IMAGE.img.xz.sha256" && sha256sum ./*.deb >leds.sha256)
+cat "$img.xz.sha256" output/leds.sha256 | tee "$report/downloads.sha256"
 echo '已完成构建。已完成静态验证。等待实机测试。' | tee "$report/RESULT.txt"

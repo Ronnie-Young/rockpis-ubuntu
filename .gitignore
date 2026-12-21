@@ -5,6 +5,8 @@
 /manifests/release.json
 .DS_Store
 *.pub
+*.pwd
+*.ssh.txt
 *.pem
 *.key
 *.img*

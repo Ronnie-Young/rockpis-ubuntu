@@ -6,9 +6,18 @@
 - 板主报告 Buster 和 Wiki 上标为 Bionic 的 Ubuntu 均可用。独立下载该页指向的 Buster 原件，核对 MD5、SHA256、681 个 bmap 范围、两份 GPT、三段引导和 9 个 FAT 文件。结果见 [buster.json](../manifests/buster.json)。
 - 完整校验 Armbian 对照压缩文件的 SHA256，并从开头 17 MiB 核对引导组件和 FIT。板主保留的同名 Armbian 文件和 Focal 原始文件均经独立 SHA256 复核，与本次分析文件完全一致。没有故障卡的回读结果。
 - [GitHub Actions 50705863124](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50705863124) 的 kernel 作业成功。提交 7f58c13，aarch64-linux-gnu-gcc 13.3.0，Linux 6.18.70-rockpis-v13。产物为 15816712 B ARM64 Image、37389 B DTB、76 个 .ko 和对应配置。读取回传产物确认 text_offset=0、运行大小 0xf80000、flags=0xa 和 MMC、LED、PHY、串口节点。哈希见 [kernel-7f58c13.sha256](../manifests/kernel-7f58c13.sha256)。
-- 已查到 Ubuntu ARM64 Universe 的 btop 1.4.6-2、Realtek 固件包中的 rtw88/rtw8723d_fw.bin.zst 及蓝牙固件。包目录存在不等于目标系统已安装。
-
 - [首次完整流程 50714743738](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50714743738/job/156493304922) 在 ARM64 上复核了内核缓存、Radxa 原件、固件、Ubuntu Base 和 FAT 文件。LED 模拟测试通过，dpkg-deb 已生成 arm64 包。随后在获取 Ubuntu 快照的 InRelease 时 TLS 校验失败，退出码 100。该次任务未生成整盘镜像，首次运行的 LED 包未单独上传。后续追加临时 CA 路径和失败时保留 LED 包的步骤，结果以新运行日志为准。
+
+## 首次完整镜像
+
+[运行 50715331164](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50715331164) 对应提交 47c31fb，默认 TF 版。两个任务成功。原始 GPT 文件大小 1744847360 B，SHA256 为 `690684d0cafc1b85ea6a44fc3dea0a295b5bfa2f9b382ca615e0656be83164cc`。压缩后重新展开与原始文件逐字节比对通过。GitHub 上含镜像、摘要和独立包的 ZIP 为 86615969 B，约 82.6 MiB。文件系统中空白空间、软件选择及压缩算法都会影响下载大小。
+
+- 块 64、16384、24576 的引导组件哈希均与原件一致。initramfs 为 10412829 B。GPT、FAT16、ext4 和内存地址检查通过。
+- 233 个 dpkg 清单项，包含 systemd 259.9、glibc 2.43、OpenSSH 10.2p1、NetworkManager 1.54.3、btop 1.4.6-2 和 LED 4.0.0。核对 Realtek 固件和 76 个内核模块。ARM64 运行器执行了 btop --version 和 nmcli --version。
+- 验证了 SSH 公钥一次导入、重试、拒绝错误格式、主机密钥稳定与清理。LED 事件分类、错误设备拒绝和模拟扩容重试均通过。测试未访问开发板。
+- 该版构建日志中 fsck hook 无法在隔离环境定位根 UUID，启动内存盘缺少 fsck.ext4。根文件系统含 e2fsprogs，成品 ext4 离线一致性检查已通过。此后脚本显式设置 FSTYPE=ext4，要求新的 initramfs 一并包含 fsck、fsck.ext4、e2fsck 和 logsave。以更新后的运行记录确认。
+
+后续启用按设备设置的密码或公钥。ARM64 上在独立网络命名空间的临时根目录内启动 sshd，使用随机测试凭据分别执行两种登录。公开镜像内验证 rock 仍无可用密码，两个 FAT 占位文件为空白。参看对应运行的 ssh-tests.txt 和 sshd-effective.txt。登录测试使用内部回环，不能验证板载网络。
 
 ## 完整镜像关卡
 
@@ -25,7 +34,7 @@
 - [ ] 5. 在新卡用户目录创建临时小文件，sync 后校验内容，无 MMC I/O 错误。
 - [ ] 6. ethtool 和插拔测试确认物理链路、速率及重连。
 - [ ] 7. DHCP 取得地址、重启后 MAC 稳定、DNS 可用。
-- [ ] 8. rock 公钥可登录并 sudo，错误密钥和密码均拒绝，SSH 主机指纹跨重启不变。
+- [ ] 8. 按所选方式用 rock 密码或公钥登录并 sudo，错误密钥和错误密码均拒绝，SSH 主机指纹跨重启不变。
 - [ ] 9. 核实 SDIO ID、无线扫描与连接，若有蓝牙检查 bluetoothctl list。
 - [ ] 10. sudo apt update 无源或签名错误。
 - [ ] 11. btop --version 和交互界面，核对 CPU、内存、磁盘、网络和温度，温度另用 /sys/class/thermal 对照。

@@ -1,5 +1,5 @@
 [Unit]
-Description=Create device SSH identity and import first public key
+Description=Create SSH host identity and enroll the first login credentials
 Wants=boot.mount
 After=local-fs.target boot.mount sshd-keygen.service
 Before=ssh.service ssh.socket
