@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+if [ "$1" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl stop rockpis-leds.service || :
+        /usr/lib/rockpis-leds/monitor restore-default || :
+    fi
+    systemctl disable rockpis-leds.service || :
+    link=/usr/local/sbin/rockpis-leds
+    if [ "$(readlink "$link" || :)" = /usr/sbin/rockpis-leds ]; then rm -f "$link"; fi
+fi

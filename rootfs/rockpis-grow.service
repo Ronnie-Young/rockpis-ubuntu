@@ -1,0 +1,13 @@
+[Unit]
+Description=Expand the verified microSD root partition and ext4
+After=local-fs.target
+ConditionPathExists=!/var/lib/rockpis/grown
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/rockpis/grow
+TimeoutStartSec=5min
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

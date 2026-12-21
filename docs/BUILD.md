@@ -1,0 +1,46 @@
+# 构建与复现
+
+推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。工作流只申请 contents 读取权限，checkout 不保留凭据。两个任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
+
+| kernel_only | sdnand | 结果 |
+|---|---|---|
+| 否 | 否 | 正常 TF 版，建议首次使用 |
+| 否 | 是 | TF 启动，实验性启用板载四线 SD NAND，只做枚举 |
+| 是 | 任意 | 仅 Image、模块、DTB、配置和编译信息 |
+
+ARM64 任务先检查交叉编译产物输入哈希和包内清单。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。等待两个任务都成功并且下载正确的 artifact。失败时先看第一个失败步骤和 reports 中的日志。构建缓存可能过期，手动重跑会重新获取。
+
+## 产物和发布
+
+[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。当前工作流没有写仓库权限，也不创建标签。若要对外发布，先核实运行提交、输出摘要、再分发条件和实机状态。应从通过验证的同一次运行中选取未注入公钥的 .img.xz、同名 .sha256、LED 包、包摘要和验证报告。未经实机验收时建议明确标记为 Pre-release，列出板型、存储方案、SSH 公钥配置方法和待测项。
+
+## 隔离 Linux
+
+需要约 15 GiB 以上可用空间，建议 4 核和 6 GiB 内存。使用一次性的 Ubuntu 24.04 虚拟机，允许创建私有挂载命名空间和 chroot。x86_64 主机还需要 qemu-user-static 的 aarch64 binfmt 处理器带 F 标记。使用 root 只限这台隔离机，避免在存有业务数据的主机上直接运行。工作目录不要包含设备节点、符号链接或其它挂载点。
+
+```bash
+sudo ./build.sh prepare
+sudo ./build.sh fetch
+sudo ./build.sh analyze-stock
+sudo ./build.sh kernel
+sudo ./build.sh leds
+sudo ./build.sh rootfs
+sudo ./build.sh image
+sudo ./build.sh verify
+```
+
+`sudo ./build.sh all` 串行执行准备、内核、原厂分析和引导提取、LED、用户空间、打包及验证。需要实验性 SD NAND 识别时对 image 和 verify 同时传入 `sudo env SDNAND=1`。bootloader 与 analyze-stock 共用同一个有校验的提取操作。Linux x86_64 使用 aarch64-linux-gnu-gcc，AArch64 可原生编译。Dockerfile 提供依赖环境，装配需要 mount 和 unshare 权限，普通受限容器不能运行全部步骤。macOS 可以直接用 GitHub 或在独立 ARM64 Linux 虚拟机中按上述步骤运行。无需本地编译。
+
+`cache/` 缓存上游文件并校验 SHA256，`.part` 支持续传。相同输入可复用内核构建树。失败的根目录在下次 rootfs 开始时重新创建。工作流只缓存公共下载和固定输入的 kernel.tar，不缓存已个性化系统。缓存命中时编译日志应查最初生成缓存的运行，编译器信息仍在 kernel.tar 内。若需全量复查，可删除仓库 Actions 设置中本工程的对应缓存后手动重建。
+
+## 旧系统工具迁移
+
+旧 install_btop.sh 为 Focal 修复 Radxa 签名、添加 toolchain PPA、安装 GCC 11、切换编译器、建立 1 GiB swap 并从开发分支编译。新系统直接安装 Universe 的 btop，只保留 UTF-8 需求。不会把编译工具链、磁盘 swap、apt-key、旧源或修改用户 shell 的步骤带入镜像。ARM64 装配阶段执行 btop --version，传感器和交互显示留到真机核对。
+
+## 边界和输出
+
+- `output/kernel/` 包含 Image、DTB、Kconfig、System.map、内核模块、编译器信息和源输入摘要。Ubuntu 更新不会自动替换它。更新内核时同时核对 patches、required 和地址检查，重新构建整组组件。
+- `output/rockpis-leds_4.0.0_arm64.deb` 可以独立安装。`output/*.img` 是未压缩中间文件，验证通过后上传的是 `.img.xz` 及其校验文件。请勿把未通过验证的中间文件当成发布版。
+- `output/reports/` 记录 GPT、引导区域、文件、编译工具、用户空间包版本、固件、服务与测试证据。`output/logs/` 保存各阶段输出，Actions 页面保留任务控制台。
+- 镜像采用固定 GPT 和文件系统标识，便于配置和核验。避免在同一台机器上连接两张该镜像的副本。每台机器的 SSH 身份和 machine-id 在启动时生成。
+- Canonical 快照固定到 20261218T000000Z，目标系统随后切回官方在线仓库。更新快照时应刷新 `rootfs/configure`、重跑验证并比对 packages.tsv。运行器版本、宿主工具包、分区内时间戳与随机元数据会变化。复现目标是相同输入与流程，不承诺字节完全一致。

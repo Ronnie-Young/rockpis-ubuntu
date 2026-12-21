@@ -1,0 +1,20 @@
+[Unit]
+Description=ROCK Pi S read and write indicators
+After=local-fs.target systemd-modules-load.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecCondition=/usr/lib/rockpis-leds/monitor enabled
+ExecStartPre=-/sbin/modprobe ledtrig-oneshot
+ExecStart=/usr/lib/rockpis-leds/monitor run
+Restart=on-failure
+RestartSec=30s
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=full
+LogRateLimitIntervalSec=1h
+LogRateLimitBurst=3
+
+[Install]
+WantedBy=multi-user.target

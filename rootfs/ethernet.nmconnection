@@ -1,0 +1,17 @@
+[connection]
+id=Ethernet
+uuid=a0721f12-a657-4af0-8854-e09f339cc349
+type=ethernet
+autoconnect=true
+autoconnect-retries=0
+stable-id=rockpis-${DEVICE}
+
+[ethernet]
+cloned-mac-address=stable
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+addr-gen-mode=stable-privacy

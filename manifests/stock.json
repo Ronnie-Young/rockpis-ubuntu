@@ -1,0 +1,66 @@
+{
+  "raw_sha256": "a485f5c4f94dca099ae825a87a772c592df105757c13bbda45cfcc4e3119d782",
+  "md5": "716b82fc41fe8284053726795d6c7b0b",
+  "bmap_blocks": 171671,
+  "layout": {
+    "disk_guid": "c3a8562b-5a1f-476b-868c-d191d9174abf",
+    "backup": 1855468,
+    "boot": {
+      "start": 32768,
+      "end": 262143,
+      "partuuid": "c727bd42-96d2-44a7-ad22-b2ac85a84d70"
+    },
+    "rootfs": {
+      "start": 262144,
+      "end": 1855435,
+      "partuuid": "6906a13b-0c33-44cb-9c77-0defb313708d"
+    }
+  },
+  "components": {
+    "idbloader.img": {
+      "offset": 32768,
+      "length": 129164,
+      "sha256": "6434bad39d2ac7f63f3bc7ec44683f1f77d9827bb035741a993b6d1ea5654a2c"
+    },
+    "uboot.img": {
+      "offset": 8388608,
+      "length": 1048576,
+      "sha256": "b681e4849504f469b16a75623308ae91fb820fbceb01c07f39d49e2cce898b51"
+    },
+    "trust.img": {
+      "offset": 12582912,
+      "length": 1048576,
+      "sha256": "57ec54fb61de8c7f844be60229bc25677818abff4f7839bfac0cb4db749cb98f"
+    },
+    "ddr.bin": {
+      "offset": 34816,
+      "length": 11044,
+      "sha256": "d9f339b8bb6604cc3e2c9f3b7764495954c07bcba55f31d545189a776d579721"
+    },
+    "miniloader.bin": {
+      "offset": 47104,
+      "length": 114828,
+      "sha256": "ceaa5d81a652cd71e93ae3e74371744129ed4ed41fab365151b4884317456603"
+    },
+    "bl31-0.bin": {
+      "offset": 12584960,
+      "length": 49224,
+      "sha256": "86556aeb0cd09ef468a36a5bcf27cb0591c691f28df6faa90b742603b05b05de"
+    },
+    "bl31-1.bin": {
+      "offset": 12636160,
+      "length": 8192,
+      "sha256": "0d0e5cb882a38223e7dc8968be93ecd3690bc4ac3874d5e114cb1066143706a6"
+    },
+    "u-boot-dtb.bin": {
+      "offset": 8390656,
+      "length": 651376,
+      "sha256": "ce19ea6ac83b0f26728ad364a95f7a1c1dbcfdb629fc246e2c85f7071e5ac44b"
+    },
+    "u-boot.dtb": {
+      "offset": 9022800,
+      "length": 19230,
+      "sha256": "e11e285b0f3d979016b44ed0e00a7d253ac39d4db6a723b8ff159bee091efa76"
+    }
+  }
+}

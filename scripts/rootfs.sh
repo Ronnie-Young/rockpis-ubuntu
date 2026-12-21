@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck source=configs/ids
+source configs/ids
+base=ubuntu-base-26.04.1-base-arm64.tar.gz
+scripts/download.sh "cache/$base" 5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd \
+    "https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/$base"
+[[ ${1:-} != fetch ]] || exit 0
+[[ $EUID == 0 && -d output/kernel/modules && -f output/rockpis-leds_4.0.0_arm64.deb ]]
+r=$PWD/work/root
+[[ ! -L work && ! -L $r ]]
+if findmnt -rn -o TARGET | grep -F "$r/" >/dev/null; then echo 'Unexpected mounts' >&2; exit 1; fi
+[[ ! -d $r ]] || ! mountpoint -q "$r" || exit 1
+rm -rf --one-file-system "$r"
+mkdir -p "$r" output/reports
+tar --numeric-owner -xzf "cache/$base" -C "$r"
+depot=$r/tmp/rockpis-build
+mkdir -p "$depot" "$r"/{dev,proc,sys,run,boot}
+cp -r rootfs/. "$depot/"
+cp output/rockpis-leds_*_arm64.deb "$depot/"
+touch "$depot/target"
+sed -i "s/@ROOT_PART@/$ROOT_PART/g;s/@ROOT_UUID@/$ROOT_UUID/g;s/@BOOT_PART@/$BOOT_PART/g" "$depot/grow"
+cat >"$r/etc/fstab" <<EOF
+UUID=$ROOT_UUID / ext4 defaults,noatime,errors=remount-ro 0 1
+UUID=$BOOT_UUID /boot vfat ro,nofail,noexec,nodev,nosuid,umask=0077,x-systemd.device-timeout=10s 0 0
+EOF
+rm -f "$r/etc/resolv.conf"
+cp -L /etc/resolv.conf "$r/etc/resolv.conf"
+install -Dm644 /etc/ssl/certs/ca-certificates.crt "$r/etc/ssl/certs/ca-certificates.crt"
+if [[ $(uname -m) = x86_64 ]]; then
+    test -e /proc/sys/fs/binfmt_misc/qemu-aarch64
+    grep -q 'flags:.*F' /proc/sys/fs/binfmt_misc/qemu-aarch64
+fi
+# This script runs in a private mount namespace. No host block devices are passed in.
+cleanup() {
+    for path in boot dev/pts dev/shm dev/null dev/urandom dev/random dev/zero dev/tty dev proc sys run; do
+        if mountpoint -q "$r/$path"; then umount "$r/$path"; fi
+    done
+}
+trap cleanup EXIT
+mount -t tmpfs tmpfs "$r/dev"
+mount -t tmpfs tmpfs "$r/run"
+mount -t proc -o nosuid,nodev,noexec proc "$r/proc"
+mount -t sysfs -o ro,nosuid,nodev,noexec sysfs "$r/sys"
+for dev in null zero urandom random tty; do
+    touch "$r/dev/$dev"
+    mount --bind "/dev/$dev" "$r/dev/$dev"
+done
+mkdir -p "$r/dev"/{pts,shm}
+mount -t devpts devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 "$r/dev/pts"
+ln -s pts/ptmx "$r/dev/ptmx"
+ln -s /proc/self/fd "$r/dev/fd"
+mount -t tmpfs tmpfs "$r/dev/shm"
+target() {
+    env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
+        SYSTEMD_OFFLINE=1 chroot "$r" "$@"
+}
+target /bin/bash /tmp/rockpis-build/configure
+cp "$depot"/{apt-policy.txt,packages.tsv,sshd-effective.txt,enabled.txt} output/reports/
+release=$(cat output/kernel/release)
+cp -a output/kernel/modules/lib/modules "$r/usr/lib/"
+mkdir -p "$r/etc/initramfs-tools/conf.d"
+install -m644 output/kernel/config "$r/boot/config-$release"
+install -m644 output/kernel/System.map "$r/boot/System.map-$release"
+target depmod -a "$release"
+echo -e 'MODULES=list\nCOMPRESS=gzip\nBUSYBOX=y' > "$r/etc/initramfs-tools/conf.d/rockpis"
+echo RESUME=none > "$r/etc/initramfs-tools/conf.d/resume"
+target mkinitramfs -o /boot/initrd.img "$release"
+cp "$r/boot/initrd.img" work/initrd.img
+rm -f "$r/boot/initrd.img" "$r/boot/config-$release" "$r/boot/System.map-$release"
+target systemd-analyze verify --man=no ssh.service NetworkManager.service rockpis-leds.service rockpis-grow.service rockpis-provision.service rockpis-zram.service
+target btop --version
+mount -t tmpfs tmpfs "$r/boot"
+target /bin/bash /tmp/rockpis-build/test-provision
+rm -rf -- "$depot"
+cleanup
+trap - EXIT
+test ! -s "$r/etc/machine-id"
+! compgen -G "$r/etc/ssh/ssh_host_*" >/dev/null || exit 1
+test ! -e "$r/home/rock/.ssh/authorized_keys"
+du -sh "$r"

@@ -1,0 +1,85 @@
+{
+  "raw_sha256": "ef70ec8cddc35f43f2d274e5321f022fc412166549655fff8c09331697027a53",
+  "md5": "2178fa67a2c199a3c09d9ae1e63420bd",
+  "layout": {
+    "disk_guid": "3b415353-e727-4a03-8826-2abfef6808ac",
+    "backup": 1855468,
+    "boot": {
+      "start": 32768,
+      "end": 262143,
+      "partuuid": "7dbce4ee-b42f-4f04-8255-a5e933f8ea8f"
+    },
+    "rootfs": {
+      "start": 262144,
+      "end": 1855435,
+      "partuuid": "7094975d-bfbb-4301-bd5c-d07c0aa29f36"
+    }
+  },
+  "bmap_blocks": 171195,
+  "components": {
+    "idbloader.img": {
+      "offset": 32768,
+      "length": 129164,
+      "sha256": "6434bad39d2ac7f63f3bc7ec44683f1f77d9827bb035741a993b6d1ea5654a2c"
+    },
+    "uboot.img": {
+      "offset": 8388608,
+      "length": 1048576,
+      "sha256": "b681e4849504f469b16a75623308ae91fb820fbceb01c07f39d49e2cce898b51"
+    },
+    "trust.img": {
+      "offset": 12582912,
+      "length": 1048576,
+      "sha256": "57ec54fb61de8c7f844be60229bc25677818abff4f7839bfac0cb4db749cb98f"
+    }
+  },
+  "boot": {
+    "config-4.4.143-65-rockchip-g58431d38f8f3": {
+      "sha256": "616677b0af970f31a1359a52089e79ef800d5d951a504c10d3ca05140c0d7986",
+      "same_as_focal": true
+    },
+    "vmlinuz-4.4.143-65-rockchip-g58431d38f8f3": {
+      "sha256": "60637308fb5dbd5e5d99c83ec19754de7b03ef21dfebdfdecfd4aa457ebf79c2",
+      "same_as_focal": true
+    },
+    "initrd.img-4.4.143-65-rockchip-g58431d38f8f3": {
+      "sha256": "3772863ab73ea30035a3366b9214ea8a024c5e36705be65ef478390ea2606a39",
+      "same_as_focal": false
+    },
+    "dtbs/4.4.143-65-rockchip-g58431d38f8f3/rockchip/rk3308-rock-pi-s.dtb": {
+      "sha256": "68ca60a4a0a051200ca320d5acc33f309ef632ada7a4bcc81bc0ff630e1db7dd",
+      "same_as_focal": true
+    },
+    "extlinux/extlinux.conf": {
+      "sha256": "4f6594bccd8df883237a0419ff9e989f2ea934a7a6f01df2a801eb5fd60f3a11",
+      "same_as_focal": false
+    },
+    "boot.cmd": {
+      "sha256": "11c0a3b0e5ff99aa5a6f8d475ca4bbfe08a17ed42acbd38d3cae42141b351dd6",
+      "same_as_focal": true
+    },
+    "uEnv.txt": {
+      "sha256": "f113e6feb246fb1326532d3ea95a54fa8e9f53c5ec67d7d1d016be8073390719",
+      "same_as_focal": false
+    },
+    "boot.scr": {
+      "sha256": "2d665a4baa5f658cae3b608c500e0e848d8c1b09f9a3e5620ca3b1aaccdac08e",
+      "same_as_focal": true
+    },
+    "dtbs/4.4.143-65-rockchip-g58431d38f8f3/rockchip/overlay/rk3308-uart0.dtbo": {
+      "sha256": "6167fe3a401f3e274697582017b63bbc38fbfecfc5152f73f7e9a302a4e55a07",
+      "same_as_focal": true
+    }
+  },
+  "uEnv": [
+    "verbosity=7",
+    "fdtfile=rockchip/rk3308-rock-pi-s.dtb",
+    "console=ttyS0,1500000n8",
+    "overlays=rk3308-uart0",
+    "rootuuid=2a975457-7408-4fda-bd37-22b8d2df5b6f",
+    "initrdsize=0x5c9a03",
+    "kernelversion=4.4.143-65-rockchip-g58431d38f8f3",
+    "initrdimg=initrd.img-4.4.143-65-rockchip-g58431d38f8f3",
+    "kernelimg=vmlinuz-4.4.143-65-rockchip-g58431d38f8f3"
+  ]
+}

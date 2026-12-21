@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+link=/usr/local/sbin/rockpis-leds
+mkdir -p /usr/local/sbin
+if [ ! -e "$link" ] && [ ! -L "$link" ]; then
+    ln -s /usr/sbin/rockpis-leds "$link"
+fi
+if [ "$1" = configure ] && [ -z "${2:-}" ]; then systemctl enable rockpis-leds.service; fi
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    if [ -z "${2:-}" ]; then
+        systemctl start rockpis-leds.service || :
+    else
+        systemctl try-restart rockpis-leds.service || :
+    fi
+fi

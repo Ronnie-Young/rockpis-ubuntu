@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+# Only the running, identified TF root. Never take a device argument.
+state=/var/lib/rockpis
+[[ ! -e $state/grown ]] || exit 0
+[[ $# == 0 ]] || exit 1
+id=$(findmnt -nro MAJ:MIN --target /)
+p=$(readlink -e "/sys/dev/block/$id")
+[[ $p =~ /ff480000\.mmc/.*/block/(mmcblk[0-9]+)/([^/]+)$ ]] || {
+    echo 'Refusing to resize an unrecognized MMC controller' >&2
+    exit 1
+}
+d=${BASH_REMATCH[1]}
+part=${BASH_REMATCH[2]}
+disk=/dev/$d
+dev=/dev/$part
+[[ $part == "$d"p2 && $(cat "$p/start") == 262144 && $(cat "$p/partition") == 2 ]]
+[[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
+[[ $(blkid -s UUID -o value "$dev") == '@ROOT_UUID@' ]]
+[[ $(blkid -s PARTUUID -o value "${disk}p1") == '@BOOT_PART@' ]]
+[[ $(lsblk -lnr -o TYPE "$disk" | grep -cx part) == 2 ]]
+[[ $(blockdev --getss "$disk") == 512 ]]
+sectors=$(blockdev --getsz "$disk")
+if (( $(cat "$p/size") + 262144 + 33 < sectors )); then
+    sgdisk -e "$disk"
+    if ! growpart --fudge 0 --update=auto "$disk" 2 > /run/rockpis-grow.log 2>&1; then
+        cat /run/rockpis-grow.log
+        grep -q '^NOCHANGE:' /run/rockpis-grow.log || exit 1
+    fi
+    partx -u -n 2 "$disk" || :
+    udevadm settle --timeout=10 || :
+fi
+[[ $(cat "$p/start") == 262144 ]]
+[[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
+(( $(cat "$p/size") + 262144 + 2048 + 33 >= sectors )) || exit 1
+resize2fs "$dev"
+install -d -m 0755 "$state"
+touch "$state/grown"
+sync -f "$state"

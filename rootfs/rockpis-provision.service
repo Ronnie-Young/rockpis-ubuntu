@@ -1,0 +1,13 @@
+[Unit]
+Description=Create device SSH identity and import first public key
+Wants=boot.mount
+After=local-fs.target boot.mount sshd-keygen.service
+Before=ssh.service ssh.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/rockpis/provision
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=Compressed RAM swap for ROCK Pi S
+After=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/rockpis/zram
+RemainAfterExit=true
+TimeoutStartSec=12s
+
+[Install]
+WantedBy=multi-user.target

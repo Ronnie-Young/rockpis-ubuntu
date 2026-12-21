@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+# Private tmpfs on /boot, no real host keys or user input.
+mountpoint -q /boot
+[[ -e /tmp/rockpis-build/target ]]
+p=/usr/lib/rockpis/provision
+a=/home/rock/.ssh/authorized_keys
+rm -f /etc/ssh/ssh_host_*
+printf 'command="false" ssh-ed25519 not-a-key\n' >/boot/rock.pub
+"$p"
+test ! -e "$a"
+ssh-keygen -q -N '' -t ed25519 -f /run/probe
+cp /run/probe.pub /boot/rock.pub
+"$p"
+test "$(stat -c '%a:%U' "$a")" = 600:rock
+cut -d' ' -f1-2 /run/probe.pub | cmp - "$a"
+sha256sum "$a" /etc/ssh/ssh_host_*_key >/run/before
+: >/boot/rock.pub
+"$p"
+sha256sum -c /run/before
+rm -f "$a"
+cp /run/probe.pub /boot/rock.pub
+"$p"
+test ! -e "$a"
+rm -f /var/lib/rockpis/ssh-seeded /etc/ssh/ssh_host_*
+rmdir /home/rock/.ssh
+test ! -s /etc/machine-id
+echo 'PASS empty or invalid seed, valid key, retry, host key stability, removal'

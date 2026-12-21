@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source configs/ids
+export LC_ALL=C
+img=output/$IMAGE.img
+r=work/root
+k=output/kernel
+v=$(cat "$k/release")
+fat=work/boot.fat
+root=work/root.ext4
+report=output/reports
+mkdir -p "$report"
+[[ -f $img && ! -L $img ]]
+sgdisk -v "$img" | tee "$report/gpt.txt"
+grep -q 'No problems found' "$report/gpt.txt"
+fsck.fat -vn "$fat"
+e2fsck -fn "$root"
+[[ $(blkid -p -s UUID -o value "$root") == "$ROOT_UUID" ]]
+[[ $(blkid -p -s UUID -o value "$fat") == "$BOOT_UUID" ]]
+rm -rf work/check
+mkdir work/check
+mkdir work/check/rockchip
+for file in Image boot.scr boot.cmd rock.pub initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb; do
+    mcopy -i "$fat" "::/$file" "work/check/$file"
+done
+if mdir -i "$fat" ::/sdnand.on &>/dev/null; then mcopy -i "$fat" ::/sdnand.on work/check/sdnand.on; fi
+python3 scripts/layout.py
+python3 tests/personalize.py "$img"
+bash tests/grow.sh | tee "$report/grow.txt"
+dt=work/check/rockchip/rk3308-rock-pi-s.dtb
+cmp "$dt" "$k/rk3308-rock-pi-s.dtb"
+cmp work/check/Image "$k/Image"
+cmp work/check/initrd.img work/initrd.img
+if [[ ${SDNAND:-0} = 1 ]]; then test -f work/check/sdnand.on; else test ! -f work/check/sdnand.on; fi
+dtc -q -I dtb -O dts "$dt" >"$report/board.dts"
+for d in work/check/rockchip/*.dtb; do
+    [[ $(fdtget "$d" / compatible) == 'radxa,rockpis rockchip,rk3308' ]]
+    [[ $(fdtget "$d" /chosen stdout-path) == 'serial0:1500000n8' ]]
+    [[ $(fdtget "$d" /aliases serial0) == /serial@ff0a0000 ]]
+    [[ $(fdtget "$d" /aliases mmc1) == /mmc@ff480000 ]]
+    [[ $(fdtget "$d" /ethernet@ff4e0000 phy-mode) == rmii ]]
+    [[ $(fdtget "$d" /ethernet@ff4e0000/mdio/ethernet-phy@1 reset-assert-us) == 50000 ]]
+    for node in serial@ff0a0000 mmc@ff480000 mmc@ff4a0000 ethernet@ff4e0000 tsadc@ff1f0000 watchdog@ff080000; do
+        [[ $(fdtget "$d" "/$node" status) == okay ]]
+    done
+    [[ $(fdtget "$d" /leds/blue-led label) == rockpis:blue:user ]]
+    [[ $(fdtget "$d" /leds/green-led label) == rockpis:green:power ]]
+    [[ $(fdtget "$d" /leds/blue-led gpios) == *' 5 0' ]]
+    [[ $(fdtget "$d" /leds/green-led gpios) == *' 6 0' ]]
+    if [[ $d == *-sdnand.dtb ]]; then
+        [[ $(fdtget "$d" /mmc@ff490000 status) == okay ]]
+        [[ $(fdtget "$d" /mmc@ff490000 bus-width) == 4 ]]
+        [[ $(fdtget "$d" /mmc@ff490000 pinctrl-0) == "$(fdtget "$d" /pinctrl/emmc/emmc-bus4 phandle) "* ]]
+    else
+        [[ $(fdtget "$d" /mmc@ff490000 status) == disabled ]]
+    fi
+done
+while read -r flag; do grep -qxF "CONFIG_$flag" "$k/config"; done <configs/required
+(cd "$k" && sha256sum --check --quiet files.sha256)
+[[ -d "$r/usr/lib/modules/$v" ]]
+find "$r/usr/lib/modules/$v" -name '*.ko' -print0 | sort -z | xargs -0 -r modinfo -F vermagic > "$report/vermagic.txt"
+awk -v v="$v" '$1!=v {exit 1} END {if (!NR) exit 1}' "$report/vermagic.txt"
+find "$r/usr/lib/modules/$v" -name rtw88_8723ds.ko | grep -q .
+test -f "$r/usr/lib/firmware/rtw88/rtw8723d_fw.bin.zst"
+test -f "$r/usr/lib/firmware/rtl_bt/rtl8723d_fw.bin.zst"
+find "$r/usr/lib/firmware" -type f -exec sha256sum {} + >"$report/firmware.sha256"
+lsinitramfs work/initrd.img >"$report/initramfs.txt"
+for pat in '^(\./)?init$' 'scripts/local$' 'systemd-udevd$|/udevd$|/udevadm$' 'wait-for-root$' "modules/$v/modules.builtin"; do
+    grep -Eq "$pat" "$report/initramfs.txt" || { echo "initramfs missing: $pat"; exit 1; }
+done
+debugfs -R 'cat /etc/fstab' "$root" > "$report/fstab"
+grep -F "UUID=$ROOT_UUID / ext4" "$report/fstab"
+grep -F "UUID=$BOOT_UUID /boot vfat" "$report/fstab"
+debugfs -R 'cat /usr/lib/os-release' "$root" | grep -E '^VERSION_ID="?26[.]04"?$'
+for file in usr/bin/btop usr/sbin/sshd usr/sbin/NetworkManager usr/lib/rockpis-leds/monitor usr/lib/systemd/systemd; do
+    debugfs -R "dump /$file work/elf" "$root"
+    cmp "work/elf" "$r/$file"
+    readelf -h work/elf | grep -F AArch64
+    rm -f work/elf
+done
+[[ ! -s $r/etc/machine-id && ! -f $r/home/rock/.ssh/authorized_keys ]]
+if compgen -G "$r/etc/ssh/ssh_host_*" >/dev/null; then exit 1; fi
+test "$(stat -c %a "$r/etc/NetworkManager/system-connections/ethernet.nmconnection")" = 600
+grep -q 'autoconnect=true' "$r/etc/NetworkManager/system-connections/ethernet.nmconnection"
+grep -q 'method=auto' "$r/etc/NetworkManager/system-connections/ethernet.nmconnection"
+[[ $(readlink "$r/etc/systemd/system/ssh.socket") == /dev/null ]]
+test ! -L "$r/etc/systemd/system/ssh.service.requires/ssh.socket"
+test ! -e "$r/var/lib/rockpis/ssh-seeded"
+grep -q 'passwordauthentication no' "$report/sshd-effective.txt"
+grep -q 'PASS MMC' "$report/led-tests.txt"
+grep -q 'Pin-Priority: -1' "$r/etc/apt/preferences.d/rockpis-boot"
+if grep -Eq '^(linux-u-boot-|u-boot-|flash-kernel|linux-image-|armbian-)' "$report/packages.tsv"; then exit 1; fi
+for service in NetworkManager ssh rockpis-leds rockpis-provision rockpis-grow rockpis-zram; do
+    test -L "$r/etc/systemd/system/multi-user.target.wants/$service.service"
+done
+cp "$k"/{config,inputs.sha256,compiler,release,files.sha256} "$report/"
+sha256sum "$img" >"$report/raw.sha256"
+xz -T2 -5 --check=crc64 --stdout "$img" > "$img.xz.tmp"
+xz --format=xz -t "$img.xz.tmp"
+xz --format=xz -dc "$img.xz.tmp" | cmp - "$img"
+mv "$img.xz.tmp" "$img.xz"
+(cd output && sha256sum "$IMAGE.img.xz" >"$IMAGE.img.xz.sha256" && sha256sum -c "$IMAGE.img.xz.sha256" && sha256sum ./*.deb >leds.sha256)
+echo '已完成构建。已完成静态验证。等待实机测试。' | tee "$report/RESULT.txt"

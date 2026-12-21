@@ -1,0 +1,97 @@
+#!/bin/bash
+set -euo pipefail
+test -f /tmp/rockpis-build/target
+test "$(dpkg --print-architecture)" = arm64
+grep -q '^VERSION_CODENAME=resolute' /etc/os-release
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 TZ=Asia/Shanghai
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
+chmod 755 /usr/sbin/policy-rc.d
+cd /tmp/rockpis-build
+install -d /etc/apt/sources.list.d
+rm -f /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources
+src=/etc/apt/sources.list.d/ubuntu.sources
+cat > "$src" <<'SOURCES'
+Types: deb
+URIs: https://snapshot.ubuntu.com/ubuntu/20261218T000000Z/
+Suites: resolute resolute-updates resolute-security
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+SOURCES
+echo 'Acquire::Retries "4";' > /etc/apt/apt.conf.d/80rockpis
+apt-get -o APT::Update::Error-Mode=any update
+apt-get -y --no-install-recommends upgrade
+mapfile -t packages < <(tr ' ' '\n' <packages | sed '/^$/d')
+apt-get -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb
+apt-cache policy btop linux-firmware-realtek systemd libc6 > apt-policy.txt
+dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > packages.tsv
+sed -i 's|^URIs: .*|URIs: https://archive.ubuntu.com/ubuntu/|' "$src"
+echo rockpis >/etc/hostname
+printf '127.0.0.1 localhost\n127.0.1.1 rockpis\n::1 localhost ip6-localhost ip6-loopback\n' >/etc/hosts
+ln -snf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+echo Asia/Shanghai >/etc/timezone
+echo 'en_US.UTF-8 UTF-8' >/etc/locale.gen
+locale-gen
+echo LANG=en_US.UTF-8 >/etc/default/locale
+echo LANG=en_US.UTF-8 >/etc/locale.conf
+useradd -m -s /bin/bash -G sudo -p '*' rock
+passwd -l root
+echo 'rock ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/90-rock
+chmod 440 /etc/sudoers.d/90-rock
+visudo -cf /etc/sudoers
+install -Dm644 sshd.conf /etc/ssh/sshd_config.d/00-rockpis.conf
+install -d /run/sshd
+ssh-keygen -A
+/usr/sbin/sshd -t
+/usr/sbin/sshd -T > sshd-effective.txt
+for option in 'permitrootlogin no' 'passwordauthentication no' 'kbdinteractiveauthentication no' 'pubkeyauthentication yes' 'port 22' 'authenticationmethods publickey'; do
+    grep -Fxi "$option" sshd-effective.txt
+done
+install -Dm600 ethernet.nmconnection /etc/NetworkManager/system-connections/ethernet.nmconnection
+install -d /etc/NetworkManager/conf.d
+: >/etc/NetworkManager/conf.d/10-globally-managed-devices.conf
+cat >/etc/NetworkManager/NetworkManager.conf <<'NM'
+[main]
+plugins=keyfile
+dns=systemd-resolved
+[connection]
+wifi.cloned-mac-address=stable
+wifi.powersave=2
+NM
+install -d /etc/netplan
+printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > /etc/netplan/01-rockpis.yaml
+chmod 600 /etc/netplan/01-rockpis.yaml
+install -d /usr/lib/rockpis /etc/systemd/journald.conf.d /etc/systemd/system/ssh.service.d
+install -m755 provision grow zram /usr/lib/rockpis/
+install -m644 rockpis-*.service /etc/systemd/system/
+printf '[Unit]\nRequires=rockpis-provision.service\nAfter=rockpis-provision.service\n' >/etc/systemd/system/ssh.service.d/rockpis.conf
+printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=8M\nRuntimeMaxFileSize=2M\nRateLimitBurst=300\n' > /etc/systemd/journald.conf.d/10-rockpis.conf
+printf 'vm.swappiness=100\nvm.page-cluster=0\nvm.dirty_writeback_centisecs=1500\n' >/etc/sysctl.d/60-rockpis.conf
+printf 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=15%% 0 0\n' >> /etc/fstab
+cat >/etc/apt/preferences.d/rockpis-boot <<'PINS'
+Package: linux-u-boot-* u-boot-* flash-kernel linux-image-* linux-generic linux-virtual armbian-*
+Pin: version *
+Pin-Priority: -1
+PINS
+# The stock ssh.socket unit has RequiredBy=ssh.service. Drop its enablement first.
+systemctl disable ssh.socket
+systemctl mask systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service ssh.socket
+systemctl enable ssh.service NetworkManager.service systemd-resolved.service systemd-timesyncd.service rockpis-{grow,zram,provision,leds}.service
+systemctl mask NetworkManager-wait-online.service
+systemctl set-default multi-user.target
+systemctl list-unit-files --state=enabled > enabled.txt
+for unit in ssh NetworkManager systemd-resolved rockpis-{grow,zram,provision,leds}; do systemctl is-enabled "$unit.service"; done
+LC_ALL=en_US.UTF-8 locale charmap | grep -F UTF-8
+btop --version
+nmcli --version
+test -s /usr/lib/firmware/rtw88/rtw8723d_fw.bin.zst
+test -x /usr/local/sbin/rockpis-leds
+test "$(readlink /etc/systemd/system/ssh.socket)" = /dev/null
+test ! -L /etc/systemd/system/ssh.service.requires/ssh.socket
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/log/apt/* /var/cache/apt/*.bin
+rm -f /usr/sbin/policy-rc.d /etc/ssh/ssh_host_* /var/lib/systemd/random-seed \
+      /var/lib/dbus/machine-id /var/lib/NetworkManager/secret_key /etc/machine-id
+: > /etc/machine-id
+ln -s /etc/machine-id /var/lib/dbus/machine-id
+rm -f /etc/resolv.conf
+ln -s /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf

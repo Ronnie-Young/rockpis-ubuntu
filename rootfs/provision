@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+key=/boot/rock.pub
+dest=/home/rock/.ssh/authorized_keys
+state=/var/lib/rockpis/ssh-seeded
+umask 077
+ssh-keygen -A
+for f in /etc/ssh/ssh_host_*_key; do
+    ssh-keygen -y -P '' -f "$f" >/dev/null
+done
+if [[ -e $state ]]; then exit 0; fi
+mark_seeded() {
+    install -d -m 0755 /var/lib/rockpis
+    touch "$state"
+    sync -f "$state"
+}
+if [[ -e $dest || -L $dest ]]; then
+    mark_seeded
+    exit 0
+fi
+if ! mountpoint -q /boot || [[ ! -f $key ]] || (( $(stat -c %s "$key") > 8192 )); then
+    echo 'Add one public key to rock.pub on the FAT volume and reboot.' >&2
+    exit 0
+fi
+tmp=$(mktemp /run/rock-key.XXXXXX)
+trap 'rm -f -- "$tmp"' EXIT
+if ! awk '
+    NF {
+        if (++seen > 1 || $1 !~ /^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(256|384|521))$/ ||
+            $2 !~ /^[A-Za-z0-9+\/=]+$/) exit 1
+        print $1, $2
+    }
+    END {if (seen!=1) exit 1}
+' < <(tr -d '\r' < "$key") > "$tmp" || ! ssh-keygen -lf "$tmp" >/dev/null; then
+    echo 'rock.pub is blank or invalid. Password login stays disabled.' >&2
+    exit 0
+fi
+install -d -o rock -g rock -m 0700 /home/rock/.ssh
+install -o rock -g rock -m 0600 "$tmp" "$dest.new"
+mv -T "$dest.new" "$dest"
+sync -f "$dest"
+mark_seeded

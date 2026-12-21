@@ -1,0 +1,23 @@
+# 软件、硬件和固件来源
+
+## 制作镜像的输入
+
+| 组件 | 引用与锁定方式 |
+|---|---|
+| 早期引导 | [Radxa Focal 20210924](https://github.com/radxa/rock-pi-s-images-released/releases/tag/rock-pi-s-v20210924) 的非 v20 ARM64 镜像。通过资产 ID 下载原件、MD5 和 bmap。[stock.py](../scripts/stock.py) 固定 URL、压缩和原始哈希、组件长度与间隙。[stock.json](stock.json) 和 [stock-boot.sha256](stock-boot.sha256) 是原件实测基准。只重用三段启动区。 |
+| DDR、miniloader、BL31 | [radxa/rkbin 00ea6c4a](https://github.com/radxa/rkbin/tree/00ea6c4a8ec03d28865fc525138bb6be1f2e8240/bin/rk33) 的 RK3308 UART0 M0 589 MHz v1.26、20190717 SD miniloader、v2.10 ELF。参考文件的 SHA256 固定在 stock.py 的 REFS。USB loader 只参加对照。 |
+| U-Boot | [radxa/u-boot c93a0fc7](https://github.com/radxa/u-boot/blob/c93a0fc70993c12e605b1312577252ca9cdec6c8/configs/rock-pi-s-rk3308_defconfig) 对应原件内的版本串。原厂 1 MiB 封装作为输入。 |
+| Linux | [kernel.org 6.18.70 tar.xz](https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.70.tar.xz)，SHA256 为 `92226180b2aebb92a50e71842f84d94d032ac5bbca38adbb9fd975ddeba4c31c`。应用 [Armbian 4af7272e 的三个补丁](https://github.com/armbian/build/tree/4af7272ebe86f27c3fb198e25fd9a3dd4285bf5d/patch/kernel/archive/rockchip64-6.18)，顺序和摘要见 [patches.sha256](patches.sha256)。板级增量在 [v13.dtsi](../dts/v13.dtsi)。输出内含 COPYING、LICENSES、inputs.sha256 和 files.sha256。 |
+| Ubuntu | [Ubuntu Base 26.04.1 ARM64](https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/)，[官方 SHA256](https://cdimage.ubuntu.com/ubuntu-base/releases/26.04/release/SHA256SUMS) 为 `5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd`。由 [rootfs.sh](../scripts/rootfs.sh) 固定，解包前校验。 |
+| ARM64 软件包 | [Canonical 快照](https://snapshot.ubuntu.com/ubuntu/20261218T000000Z/dists/resolute/InRelease) 的 resolute、updates、security，main 和 universe。APT 校验官方签名和包哈希，依赖见 [rootfs/packages](../rootfs/packages)。装机后的在线仓库采用 [Canonical 的 ARM64 主归档](https://discourse.ubuntu.com/t/ubuntu-on-arm-summer-26-update/84872)。 |
+| btop 与无线固件 | [btop](https://packages.ubuntu.com/resolute/btop) 的发布仓库 arm64 条目为 1.4.6-2。核对 [linux-firmware-realtek](https://packages.ubuntu.com/resolute/linux-firmware-realtek) 的 rtw88 和 rtl_bt 文件。安装版本以当次 reports 中 apt-policy.txt、packages.tsv、firmware.sha256 为准。各包版权文件位于镜像 /usr/share/doc 下。 |
+| 工具与 LED | [工作流](../.github/workflows/build.yml) 的 Actions 用完整提交固定，运行器为 Ubuntu 24.04 和 24.04 ARM64。编译器见 compiler，装配依赖见 builder.tsv。[LED v4.0.0](../packages/rockpis-leds/) 由本仓库源码生成。 |
+
+## 对照依据
+
+- Radxa 旧 Wiki 的[入门](https://wiki.radxa.com/RockpiS/getting_started)、[下载](https://wiki.radxa.com/RockpiS/downloads)、[Ubuntu](https://wiki.radxa.com/RockpiS/Ubuntu)、[BSP](https://wiki.radxa.com/RockpiS/dev/Debian)、[分区](https://wiki.radxa.com/RockpiS/partitions)、[硬件版本](https://wiki.radxa.com/RockpiS/hardware/revisions)和[串口说明](https://wiki.radxa.com/RockpiS/dev/serial-console)。另查[新文档](https://docs.radxa.com/en/rockpi/rockpis)和 [V1.3 原理图](https://dl.radxa.com/rockpis/docs/hw/ROCK-PI-S_v13_sch_200910.pdf)，PDF SHA256 为 `65ea7e18b071b9201508444bba859287699cc91f00a183d8e50dbf94d2967c3f`。
+- [Debian Buster 0412 镜像](https://github.com/radxa/rock-pi-s-images-released/releases/tag/rock-pi-s-v20210924)与 Focal 来自同一 Release。资产 ID 与 SHA256 见 [compare-buster.py](../scripts/compare-buster.py)，对照结果见 [buster.json](buster.json)。此文件仅用于取证。
+- [rockchip-bsp 06714bf4](https://github.com/radxa/rockchip-bsp/tree/06714bf4a687c6171db9f1da848fcca31ff0c198)、[历史构建脚本 e638ee66](https://github.com/radxa/build/tree/e638ee66b14fa8d4e7469acaa22a3f475dff02ab)与[原厂内核 58431d38](https://github.com/radxa/kernel/tree/58431d38f8f36c01b8e44da9d0d27cbfe0502cfd)。BSP 的内核 gitlink 与发行内核不同，见[分析](../docs/BOOT_ANALYSIS.md)。
+- [Armbian 板页](https://www.armbian.com/rockpi-s/)、[构建框架](https://github.com/armbian/build)、[构建说明](https://docs.armbian.com/build-framework/getting-started/)、[Armbian rkbin 4c487a66](https://github.com/armbian/rkbin/tree/4c487a6693403c13d852281edd6a4b883185bebc/rk33)。[差异报告](../docs/COMPATIBILITY.md)中有精确镜像下载链接和社区资料。可选复核命令为 `python3 scripts/compare-armbian.py --image /path/to/Armbian_26.11.3_Rockpi-s_resolute_current_6.18.65_minimal.img.xz`。此步骤不参与装配，不向卡写入任何内容。
+
+发布二进制时请同时保留本仓库对应提交、上游精确源码、补丁和构建配置，并核查第三方固件和软件的再分发条款。公开源代码与发布镜像分别处理。

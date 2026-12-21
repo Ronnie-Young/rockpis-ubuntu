@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+unit=rockpis-leds.service
+tool=/usr/lib/rockpis-leds/monitor
+case "${1:-}" in
+    status)
+        "$tool" status
+        printf '服务 v4    '
+        systemctl is-active "$unit" || :
+        systemctl is-enabled "$unit" || :
+        ;;
+    start|restart)
+        touch /run/rockpis-leds-manual
+        systemctl "$1" "$unit"
+        ;;
+    enable|disable)
+        n=0
+        if [ "$1" = enable ]; then n=1; fi
+        sed -i "s/^AUTOSTART=.*/AUTOSTART=$n/" /etc/default/rockpis-leds
+        systemctl "$1" "$unit"
+        ;;
+    test)
+        active=0
+        if systemctl is-active --quiet "$unit"; then active=1; fi
+        systemctl stop "$unit"
+        if [ "$active" = 1 ]; then trap 'systemctl start "$unit"' EXIT; fi
+        "$tool" test
+        ;;
+    stop|off|restore-default)
+        systemctl stop "$unit"
+        rm -f /run/rockpis-leds-manual
+        if [ "$1" = restore-default ]; then "$tool" restore-default; else "$tool" off; fi
+        ;;
+    *) echo 'rockpis-leds status|start|stop|restart|enable|disable|test|off|restore-default' >&2; exit 2 ;;
+esac

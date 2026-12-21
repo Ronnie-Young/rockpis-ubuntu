@@ -1,0 +1,8 @@
+# 参数采用十进制整数。灯名对应 /sys/class/leds 下的子目录。
+READ_LED=rockpis:green:power
+WRITE_LED=rockpis:blue:user
+POLL_MS=250
+ON_MS=30
+MAX_HZ=4
+AUTOSTART=1
+DEBUG=0

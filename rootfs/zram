@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+test -e /sys/block/zram0/disksize || modprobe zram num_devices=1
+if [ "$(cat /sys/block/zram0/disksize)" = 0 ]; then
+    if grep -qw lz4 /sys/block/zram0/comp_algorithm; then echo lz4 > /sys/block/zram0/comp_algorithm; fi
+    awk '/^MemTotal:/ {printf "%.0f\n", int($2/8)*4096}' /proc/meminfo >/sys/block/zram0/disksize
+fi
+if ! grep -q '^/dev/zram0 ' /proc/swaps; then
+    mkswap /dev/zram0
+    swapon -p 100 /dev/zram0
+fi

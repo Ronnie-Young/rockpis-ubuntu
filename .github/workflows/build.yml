@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       kernel_only:
-        description: Only cross-compile and validate the kernel
+        description: 仅构建内核、DTB 和模块（不生成可烧录镜像）
+        type: boolean
+        default: false
+      sdnand:
+        description: 启用实验性 4 位 SD NAND 数据盘（仍从 TF 卡启动）
         type: boolean
         default: false
 permissions:
@@ -45,4 +49,63 @@ jobs:
             output/kernel/config
             output/logs/
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
+
+  image:
+    if: ${{ !inputs.kernel_only }}
+    needs: kernel
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 65
+    env:
+      SDNAND: ${{ inputs.sdnand && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-arm64
+          path: output
+      - name: Validate the cross-compiled inputs
+        run: |
+          test "$(uname -m)" = aarch64
+          tar -xf output/kernel.tar -C output
+          sha256sum --check output/kernel/inputs.sha256
+          (cd output/kernel && sha256sum --quiet --check files.sha256)
+          mkdir -p cache/stock cache/ref
+          sudo ./build.sh prepare
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: stock-and-base-v1-${{ hashFiles('scripts/stock.py','scripts/rootfs.sh') }}
+          path: |
+            cache/stock/*.gz
+            cache/stock/*.txt
+            cache/stock/*.bmap
+            cache/ref/
+            cache/ubuntu-base-*.tar.gz
+      - name: Download checked inputs
+        run: |
+          python3 scripts/stock.py fetch
+          scripts/rootfs.sh fetch
+      - name: Assemble and verify Ubuntu 26.04 on ARM64
+        run: sudo env SDNAND="$SDNAND" ./build.sh assemble
+      - name: Upload verified image and LED package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rockpis-v13-ubuntu-26.04-arm64-minimal-${{ inputs.sdnand && 'sdnand-data' || 'tf' }}
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            output/*.img.xz
+            output/*.sha256
+            output/*.deb
+      - name: Upload build logs and manifest even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: reports
+          retention-days: 14
+          path: |
+            output/reports/
+            output/logs/
