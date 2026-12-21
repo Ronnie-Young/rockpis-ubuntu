@@ -12,7 +12,7 @@
     f=$(mktemp /dev/shm/rockpis-check.XXXXXX)
     trap 'rm -f "$f"' EXIT
     curl -fsSL https://raw.githubusercontent.com/Ronnie-Young/rockpis-ubuntu/main/scripts/check-rockpis.py -o "$f"
-    echo "53c229a96880989aa0491537213190e2d262ac9f28312094d77f90c42b3fa4ff  $f" | sha256sum -c -
+    echo "eb9750ef50cc89b4724690ef2156730a6baa870619013f63ee08492999c4af5e  $f" | sha256sum -c -
     sudo /usr/bin/python3 -I -B "$f"
 )
 ```
@@ -29,6 +29,19 @@
 - 只有匹配目标设备、分区和启动文件清单，且 /var/tmp 位于同一根文件系统、可用空间至少 64 MiB 时，才以直接 I/O 方式分阶段写入共 1 MiB 随机数据并逐块回读。只操作自动释放的匿名普通文件，不写裸盘，不清空全局页缓存。系统盘统计同时包含后台活动。内核或文件系统不支持该方式时不会改用其他盘。
 
 使用默认 io 模式时，先观察写入阶段蓝灯，再观察读取阶段绿灯，最后观察交替读写时两颗灯是否都响应。结束后等待磁盘空闲，双灯应熄灭。后台写入或文件系统日志可能引起额外闪烁。需要单独点亮两灯时另行运行 `sudo set-leds test`，该命令会短暂停止灯效服务。脚本不会把扇区增长等同于实体灯光已经验证。
+
+## 首次扩容如何核实
+
+整卡设备用于校验 GPT 和原厂引导区。判定 ext4 容量时，脚本从正在挂载的根分区读取超级块，先校验设备号、UUID 和块大小，再对比分区与文件系统字节数。仍要求差额非负且小于 1 MiB，并检查首次扩容标记。
+
+rc3 首次启动时，较早的日志可能显示备份 GPT 仍在原始镜像末尾。请以扩容服务结束后的结果为准。若旧版脚本报错，可在板端用以下只读命令交叉核对，无需重刷或手动修改分区。
+
+```bash
+df -h /
+sudo journalctl -b -u rockpis-grow --no-pager -o cat
+sudo env LC_ALL=C dumpe2fs -h "$(findmnt -nro SOURCE -M /)" | grep -E '^Block (count|size):'
+ls -l /var/lib/rockpis/grown
+```
 
 ## 判断结果
 

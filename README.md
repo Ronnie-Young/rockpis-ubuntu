@@ -4,7 +4,7 @@
 
 板主确认可用的 [Radxa 下载页](https://wiki.radxa.com/RockpiS/downloads)上，Ubuntu Bionic 链接实际为 Focal。已比对该页 Debian Buster 和 Ubuntu 的两份原件，发现它们的三段引导、内核和板级 DTB 均相同。
 
-**验收状态**　[v26.04-rc2](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc2) 已在一块早期 V1.3 上从 TF 启动。四核、有线 DHCP、SSH 监听、APT 更新和双灯服务均有实机记录。该版自动扩容失败、蓝牙缺少固件，Wi-Fi 地址也需复测。修复范围与复测项目见[测试报告](docs/TEST_REPORT.md)。请保留可用旧卡，用另一张卡测试。
+**验收状态**　[v26.04-rc3](https://github.com/Ronnie-Young/rockpis-ubuntu/releases/tag/v26.04-rc3) 已在一块早期 V1.3 上从 TF 启动。四核、有线 DHCP、SSH 监听、双灯服务、首次扩容和蓝牙固件加载均有实机记录。Wi-Fi 连接地址、蓝牙配对和长期稳定性待测。旧验收脚本曾误报扩容失败，详见[测试报告](docs/TEST_REPORT.md)。请保留可用旧卡，用另一张卡测试。
 
 ## 获取和使用
 

@@ -215,6 +215,31 @@ def tf(report=True):
     return node
 
 
+def root_blocks(node, sectors):
+    # The whole disk and the mounted partition have separate block-device
+    # mappings. Read live ext4 metadata through the same device as the mount.
+    root = os.stat('/').st_dev
+    fd = os.open('/dev/'+node.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        require(stat.S_ISBLK(st.st_mode) and st.st_rdev == root and
+                f'{os.major(root)}:{os.minor(root)}' == read(node/'dev'),
+                '根分区设备号与挂载点不匹配，拒绝读取')
+        sb = os.pread(fd, 1024, 1024)
+    finally:
+        os.close(fd)
+    require(len(sb) == 1024, '根分区 ext4 超级块短读')
+    require(sb[56:58] == b'\x53\xef' and str(uuid.UUID(bytes=sb[104:120])) == ROOT_UUID,
+            'ext4 超级块不匹配')
+    require(struct.unpack_from('<I', sb, 24)[0] == 2, 'ext4 块大小与镜像的 4096 字节不符')
+    blocks = struct.unpack_from('<I', sb, 4)[0] | (struct.unpack_from('<I', sb, 336)[0] << 32)
+    gap = sectors*512 - blocks*4096
+    detail = f'根分区 {sectors} 扇区，ext4 {blocks} 个 4 KiB 块，差额 {gap} 字节'
+    require(gap >= 0, 'ext4 超出分区边界，'+detail)
+    require(gap < 1048576, 'ext4 尚未扩到分区大小，'+detail+'，请查 sudo journalctl -b -u rockpis-grow')
+    return blocks
+
+
 def layout(node):
     disk = node.parent
     sectors = int(read(disk/'size'))
@@ -237,15 +262,11 @@ def layout(node):
         for name, off, length, expected in REGIONS:
             require(hashlib.sha256(part(off, length)).hexdigest() == expected, name+' 与原厂基准不一致')
         result('PASS', '原厂引导区', 'idbloader、U-Boot、trust 哈希一致')
-        sb = part(262144*512+1024, 1024)
-        require(sb[56:58] == b'\x53\xef' and str(uuid.UUID(bytes=sb[104:120])) == ROOT_UUID,
-                'ext4 超级块不匹配')
-        blocks = struct.unpack_from('<I', sb, 4)[0] + (struct.unpack_from('<I', sb, 336)[0] << 32)
-        require(struct.unpack_from('<I', sb, 24)[0] == 2 and 0 <= size*512 - blocks*4096 < 1048576,
-                'ext4 尚未扩到分区大小，请查看 rockpis-grow 服务')
+    blocks = root_blocks(node, size)
     require(Path('/var/lib/rockpis/grown').is_file(), '首次扩容标记缺失，请等初始化完成后重试')
     free = os.statvfs('/')
-    result('PASS', 'ext4 扩容', f'总量 {blocks/262144:.2f} GiB，剩余 {free.f_bavail*free.f_frsize/1073741824:.2f} GiB')
+    result('PASS', 'ext4 扩容', f'{node.name}，{blocks} 个 4 KiB 块，共 {blocks/262144:.2f} GiB，'
+           f'可用 {free.f_bavail*free.f_frsize/1073741824:.2f} GiB')
     return True
 
 
