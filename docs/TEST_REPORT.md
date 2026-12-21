@@ -19,6 +19,8 @@
 
 后续启用按设备设置的密码或公钥。ARM64 上在独立网络命名空间的临时根目录内启动 sshd，使用随机测试凭据分别执行两种登录。公开镜像内验证 rock 仍无可用密码，两个 FAT 占位文件为空白。参看对应运行的 ssh-tests.txt 和 sshd-effective.txt。登录测试使用内部回环，不能验证板载网络。
 
+[运行 50718152717](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/50718152717) 对应 d954713。完整镜像构建和静态检查通过。ARM64 隔离回环的密码和公钥 SSH 均登录成功，启动用 fsck、fsck.ext4、e2fsck、logsave 均已核对。该次仍需自行设置凭据。后续版本增加了通用初始密码和强制改密，查看新运行中 ssh-tests.txt 的 factory SSH password change 验证项。
+
 ## 完整镜像关卡
 
 本记录不预填尚未执行的结果。每次运行查看对应 reports 的 RESULT.txt、layout.json、gpt.txt、initramfs.txt、vermagic.txt、packages.tsv、led-tests.txt、grow.txt 和日志。完整流程要求 SHA、FAT/ext4、GPT 双份、引导区、内核标志、地址上界、模块、两份 DTB、initramfs、主机密钥清除、公钥初始化重试、服务、SSH、DHCP、btop、LED 模拟、压缩解压比对全部通过。增长测试用临时文件和模拟 sysfs，不写物理设备。完整构建是否成功以实际运行记录为准。静态检查和 ARM64 运行器都不等于实机启动。
@@ -34,7 +36,7 @@
 - [ ] 5. 在新卡用户目录创建临时小文件，sync 后校验内容，无 MMC I/O 错误。
 - [ ] 6. ethtool 和插拔测试确认物理链路、速率及重连。
 - [ ] 7. DHCP 取得地址、重启后 MAC 稳定、DNS 可用。
-- [ ] 8. 按所选方式用 rock 密码或公钥登录并 sudo，错误密钥和错误密码均拒绝，SSH 主机指纹跨重启不变。
+- [ ] 8. 原版首次以 rock / rock 登录时强制改密，重启后新密码可用。另测自选密码或公钥登录并 sudo，错误密钥和错误密码均拒绝，SSH 主机指纹跨重启不变。
 - [ ] 9. 核实 SDIO ID、无线扫描与连接，若有蓝牙检查 bluetoothctl list。
 - [ ] 10. sudo apt update 无源或签名错误。
 - [ ] 11. btop --version 和交互界面，核对 CPU、内存、磁盘、网络和温度，温度另用 /sys/class/thermal 对照。

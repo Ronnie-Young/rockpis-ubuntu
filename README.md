@@ -11,13 +11,10 @@
 1. 进入 [Actions → ROCK Pi S V1.3](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/workflows/build.yml)，点击 **Run workflow**，选 main，默认两个选项都不勾。推送和 PR 都不会触发构建。
 2. `kernel` 在 x86_64 交叉编译或恢复同一配置的缓存。`image` 在 ARM64 上安装用户空间，生成磁盘文件并回读校验。只勾选 `kernel_only` 会跳过打包。板载存储选项只对完整镜像有效。
 3. 在这次运行页面底部的 **Artifacts** 下载 `rockpis-v13-ubuntu-26.04-arm64-minimal-tf` 和 `reports`。解开外层 ZIP。前者包含 `.img.xz`、SHA256 与独立的 LED 包。内核包 `linux-arm64` 不能直接烧录。镜像和报告保留 14 天，内核产物保留 7 天。没有自动发布 Release。
-4. **烧录前设置密码或公钥。** 下面会提示输入自己选择的密码。也可使用 `--generate-password` 生成本地 0600 登录文件，或传入公钥路径。见[烧录说明](docs/FLASHING.md)。不要提交凭据、诊断包或个人镜像。
+4. 使用 balenaEtcher 把完整的 `.img.xz` 烧入备用卡，插网线并上电。在路由器查找主机 rockpis，执行 `ssh -t rock@设备IP`。
+5. **用户名 rock，初始密码 rock，首次登录必须修改。** 看到 Current password 时再输入一次 rock，随后输入两次新密码。如断开连接，用新密码重新登录。sudo 也使用新密码。具体见[首次开机](docs/FIRST_BOOT.md)。
 
-```bash
-python3 scripts/personalize.py rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --password
-```
-
-选择生成的 `*-local.img.xz` 用 balenaEtcher 烧入备用 TF 卡。插好网线启动，查找 DHCP 主机 rockpis，执行 `ssh rock@设备地址`。没有通用密码。首次登录后请阅读 [初始化和权限](docs/FIRST_BOOT.md)。
+初始凭据是公开的。请在可信、隔离的局域网完成首次登录，不要提前把 SSH 暴露到公网。也可以在烧录前[自行设置密码或公钥](docs/FLASHING.md)，跳过通用初始密码。提交 47c31fb 和 d954713 的早期构建没有这个默认密码。
 
 ## 文档
 

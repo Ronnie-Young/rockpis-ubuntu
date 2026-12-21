@@ -1,5 +1,5 @@
 systemd-sysv udev dbus libpam-systemd systemd-timesyncd systemd-resolved
-sudo openssh-server network-manager netplan.io wpasupplicant bluez wireless-regdb
+sudo openssh-server openssl passwd diffutils network-manager netplan.io wpasupplicant bluez wireless-regdb
 btop curl wget ca-certificates nano vim-tiny iproute2 iputils-ping ethtool
 iw rfkill usbutils kmod util-linux rsync unzip lsof bash-completion
 tzdata locales procps less file logrotate e2fsprogs fdisk gdisk cloud-guest-utils

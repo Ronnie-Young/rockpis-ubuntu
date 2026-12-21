@@ -45,7 +45,24 @@ if [[ -f $password ]] && (( $(stat -c %s "$password") <= 2048 )); then
     if [[ ! $hash =~ $pattern ]]; then hash=; fi
 fi
 if [[ -z $hash && $has_key == 0 ]]; then
-    echo 'No valid rock.pub or rock.pwd. No login credential imported.' >&2
+    # Only the two original blank FAT clusters opt into the public first-login
+    # password. Missing files and malformed personal credentials must fail closed.
+    if ! printf '%2047s\n' '' | cmp -s - "$key" ||
+       ! printf '%2047s\n' '' | cmp -s - "$password"; then
+        echo 'Invalid or missing login seeds. No credential imported.' >&2
+        exit 0
+    fi
+    rm -f /etc/sudoers.d/90-rock
+    if awk -F: '$1=="rock" && $2=="*" {ok=1} END {exit !ok}' /etc/shadow; then
+        # Ubuntu chpasswd accepts a salted SHA-512 crypt record via standard input.
+        printf 'rock\n' | openssl passwd -6 -stdin | sed 's/^/rock:/' | chpasswd -e
+    fi
+    # Complete this step even when an interrupted boot already wrote the hash.
+    chage -d 0 rock
+    awk -F: '$1=="rock" && $2~/^[$]/ && $3=="0" {ok=1} END {exit !ok}' /etc/shadow
+    sync -f /etc/shadow
+    mark_seeded
+    echo 'Initial password enrolled. Change it on first login.'
     exit 0
 fi
 if [[ -n $hash ]]; then

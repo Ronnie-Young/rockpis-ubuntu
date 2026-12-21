@@ -92,6 +92,7 @@ test -s "$r/etc/ssl/certs/ca-certificates.crt"
 grep -q '^passwordauthentication yes$' "$report/sshd-effective.txt"
 grep -q '^permitemptypasswords no$' "$report/sshd-effective.txt"
 grep -q '^permitrootlogin no$' "$report/sshd-effective.txt"
+grep -q '^PASS factory SSH password change' "$report/ssh-tests.txt"
 grep -q '^PASS password-only SSH login' "$report/ssh-tests.txt"
 grep -q '^PASS public-key SSH login' "$report/ssh-tests.txt"
 debugfs -R 'cat /etc/shadow' "$root" | awk -F: '$1=="rock" && $2=="*" {ok=1} END {exit !ok}'

@@ -34,18 +34,16 @@ cp /run/probe.pub /boot/rock.pub
 test ! -e "$a"
 echo 'PASS invalid seed, key only, retry, host key stability, key revocation'
 rm -f "$state"
-: >/boot/rock.pub
-openssl rand -hex 20 >/run/pass
-openssl passwd -6 -stdin </run/pass >/boot/rock.pwd
+for seed in rock.pub rock.pwd; do printf '%2047s\n' '' >"/boot/$seed"; done
 "$p"
 test -f "$state"
-test ! -e "$a"
-test ! -e /etc/sudoers.d/90-rock
-awk -F: '$1=="rock" {print $2}' /etc/shadow | cmp - /boot/rock.pwd
-sha256sum /etc/shadow >/run/enrolled
-openssl rand -hex 20 | openssl passwd -6 -stdin >/boot/rock.pwd
+test ! -f /etc/sudoers.d/90-rock
+awk -F: '$1=="rock" && $3=="0" {ok=1} END {exit !ok}' /etc/shadow
+sha256sum /etc/shadow >/run/first-hash
+rm -f "$state"
 "$p"
-sha256sum -c /run/enrolled
+sha256sum -c /run/first-hash
+printf 'rock\n' >/run/pass
 visudo -cf /etc/sudoers
 install -d -m755 /run/sshd
 printf '#!/bin/sh\nexec cat /run/pass\n' > /run/ask
@@ -61,7 +59,32 @@ for _ in {1..50}; do
 done
 opts=(-T -F /dev/null -p 2222 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/known_hosts -o ConnectTimeout=10)
 export SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/ask DISPLAY=none
-ssh "${opts[@]}" -o PreferredAuthentications=password -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 rock@127.0.0.1 'id -un' </dev/null | grep -Fx rock
+password_login() {
+    ssh "${opts[@]}" -o PreferredAuthentications=password -o PubkeyAuthentication=no \
+        -o NumberOfPasswordPrompts=1 rock@127.0.0.1 'id -un' </dev/null | grep -Fx rock
+}
+python3 /tmp/rockpis-build/test-first-login.py "${opts[@]}"
+awk -F: '$1=="rock" && $3+0>0 {ok=1} END {exit !ok}' /etc/shadow
+sha256sum /etc/shadow >/run/changed
+"$p"
+sha256sum -c /run/changed
+password_login
+echo 'PASS factory SSH password change, reconnect and persistent new password'
+# Exercise independently provisioned credentials in the same throwaway environment.
+rm -f "$state"
+: >/boot/rock.pub
+openssl rand -hex 20 >/run/pass
+openssl passwd -6 -stdin </run/pass >/boot/rock.pwd
+"$p"
+test -f "$state"
+test ! -e "$a"
+test ! -e /etc/sudoers.d/90-rock
+awk -F: '$1=="rock" {print $2}' /etc/shadow | cmp - /boot/rock.pwd
+sha256sum /etc/shadow >/run/enrolled
+openssl rand -hex 20 | openssl passwd -6 -stdin >/boot/rock.pwd
+"$p"
+sha256sum -c /run/enrolled
+password_login
 echo 'PASS password-only SSH login, one-time password import and sudo configuration'
 rm -f "$state"
 cp /run/probe.pub /boot/rock.pub

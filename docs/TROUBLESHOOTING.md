@@ -22,7 +22,7 @@
 | systemd | 观察挂载失败、内存不足与首启服务，运行 systemctl --failed。 |
 | 以太网灯灭 | 查看 stmmac、MDIO、PHY 1、复位、RMII 和 ethtool 的 Link detected。 |
 | 有链路但没有租约 | 查看 nmcli、DHCP 日志、稳定 MAC 与路由器记录，确认没有第二个网络管理器。 |
-| 有 IP 但 SSH 不通 | 区分超时、拒绝和认证错误，查 ssh.service、rockpis-provision、TCP 22、凭据是否已导入及镜像版本。旧的 47c31fb 仅支持公钥。 |
+| 有 IP 但 SSH 不通 | 区分超时、拒绝和认证错误，查 ssh.service、rockpis-provision、TCP 22、凭据是否已导入及镜像版本。旧的 47c31fb 仅支持公钥，d954713 需要预设个人凭据。默认首次改密需要交互式终端，请用 ssh -t。 |
 
 ## 采集旧系统信息
 
