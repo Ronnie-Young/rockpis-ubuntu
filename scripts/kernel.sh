@@ -19,7 +19,8 @@ inputs=(configs/kernel.conf configs/gateway.{config,required,modules} scripts/ke
 fingerprint=$(sha256sum "${inputs[@]}" | sha256sum)
 if [[ ! -f "$src/.prepared" || $(cat "$src/.prepared") != "$fingerprint" ]]; then
     rm -rf -- "$src"
-    tar -xf "cache/linux-$version.tar.xz" -C work
+    mkdir -p "$src"
+    tar -xf "cache/linux-$version.tar.xz" --strip-components=1 -C "$src"
     while read -r _ file; do patch -d "$src" -p1 --batch --fuzz=0 < "cache/$file"; done < manifests/patches.sha256
     cat dts/v13.dtsi >> "$src/arch/arm64/boot/dts/rockchip/rk3308-rock-pi-s.dts"
     cp configs/kernel.conf "$src/.config"
