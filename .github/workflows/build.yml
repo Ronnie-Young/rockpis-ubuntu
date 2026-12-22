@@ -55,12 +55,24 @@ jobs:
         with:
           persist-credentials: false
       - id: inputs
-        run: echo "key=arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/required','dts/**','manifests/patches.sha256') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/gateway.*','configs/required','dts/**','manifests/patches.sha256') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: linux
         with:
           path: output/kernel.tar
           key: ${{ steps.inputs.outputs.key }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.linux.outputs.cache-hit != 'true'
+        id: rc3
+        with:
+          key: arm64-cross-v1-f5028315920c312a42eee803f0ab0ce2a3239ada8930114e6370bf35f3a5156e
+          path: output/kernel.tar
+      - name: Preserve the rc3 final configuration when available
+        if: steps.rc3.outputs.cache-hit == 'true'
+        run: |
+          mkdir -p work
+          mv output/kernel.tar work/rc3.tar
+          tar -xOf work/rc3.tar kernel/config > work/rc3.config
       - name: Cross-compile Linux and matching modules
         if: steps.linux.outputs.cache-hit != 'true'
         run: |
@@ -72,7 +84,7 @@ jobs:
       - name: Check build inputs
         id: check
         run: |
-          tar -xf output/kernel.tar -C output kernel/inputs.sha256 kernel/config
+          tar -xf output/kernel.tar -C output kernel/inputs.sha256 kernel/config kernel/config.rc3 kernel/config.diff kernel/baseline.txt
           sha256sum -c output/kernel/inputs.sha256
           echo "digest=$(sha256sum output/kernel.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -82,6 +94,9 @@ jobs:
           path: |
             output/kernel.tar
             output/kernel/config
+            output/kernel/config.rc3
+            output/kernel/config.diff
+            output/kernel/baseline.txt
             output/logs/
           retention-days: 7
           if-no-files-found: error
