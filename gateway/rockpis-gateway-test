@@ -1,0 +1,136 @@
+#!/usr/bin/python3 -I
+"""Exercise transparent sockets, DNS redirect and the actual guard in ephemeral namespaces."""
+import argparse
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+
+SELF = str(Path(__file__).resolve())
+RELEASE = '6.18.70-rockpis-v13-gw1'
+PROBE = """
+table inet private_probe {
+    chain pre {
+        type filter hook prerouting priority mangle - 5; policy accept;
+        iifname "end0" meta l4proto { tcp, udp } socket transparent 1 counter
+        iifname "end0" ip daddr 198.51.100.9 meta l4proto { tcp, udp } th dport 443 meta mark set 0x20 ct mark set meta mark tproxy ip to 127.0.0.1:52345 counter accept
+    }
+    chain dns {
+        type nat hook prerouting priority dstnat - 5; policy accept;
+        iifname "end0" ip daddr 192.0.2.1 meta l4proto { tcp, udp } th dport 53 redirect to :52353
+    }
+}
+"""
+
+
+def run(*args, data=None):
+    return subprocess.run(args, check=True, text=True, input=data, timeout=10, stdout=subprocess.PIPE).stdout
+
+
+def ip(*args):
+    return run('ip', *args)
+
+
+def namespace():
+    return os.readlink('/proc/self/ns/net')
+
+
+def check_private(parent):
+    if namespace() in (parent, os.readlink('/proc/1/ns/net')):
+        sys.exit('No private network namespace. Refusing to change networking.')
+
+
+def client():
+    print('ready', flush=True)
+    if sys.stdin.readline().strip() != 'start':
+        return
+    ip('link', 'set', 'lo', 'up')
+    ip('addr', 'add', '192.0.2.2/24', 'dev', 'peer0')
+    ip('link', 'set', 'peer0', 'up')
+    ip('route', 'add', 'default', 'via', '192.0.2.1')
+    for dest, port in [('198.51.100.9', 443), ('192.0.2.1', 53)]:
+        for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+            with socket.socket(socket.AF_INET, kind) as sock:
+                sock.settimeout(4)
+                sock.connect((dest, port))
+                sock.sendall(b'probe')
+                if kind == socket.SOCK_STREAM and sock.recv(16) != b'ok':
+                    sys.exit('Missing TCP reply')
+
+
+def probe():
+    ip('link', 'set', 'lo', 'up')
+    ip('link', 'add', 'end0', 'type', 'veth', 'peer', 'name', 'peer0')
+    ip('addr', 'add', '192.0.2.1/24', 'dev', 'end0')
+    ip('link', 'set', 'end0', 'up')
+    ip('route', 'add', '198.51.100.9/32', 'dev', 'end0')
+    ip('-4', 'rule', 'add', 'fwmark', '0x20/0x20', 'lookup', '777')
+    ip('-4', 'route', 'add', 'local', 'default', 'dev', 'lo', 'table', '777')
+    guard = Path('/usr/lib/rockpis/gateway/guard.nft').read_text()
+    guard = guard.replace('@LAN@', '192.0.2.0/24').replace('@ADDR@', '192.0.2.1')
+    run('nft', '-f', '-', data=guard + '\n' + PROBE)
+    listeners = []
+    for port in (52345, 52353):
+        for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+            sock = socket.socket(socket.AF_INET, kind)
+            if port == 52345:
+                sock.setsockopt(socket.IPPROTO_IP, getattr(socket, 'IP_TRANSPARENT', 19), 1)
+            sock.bind(('127.0.0.1' if port == 52345 else '0.0.0.0', port))
+            sock.settimeout(6)
+            if kind == socket.SOCK_STREAM:
+                sock.listen(1)
+            listeners.append(sock)
+    with subprocess.Popen(['unshare', '--net', SELF, '--client', namespace()],
+                          text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as peer:
+        try:
+            if peer.stdout.readline().strip() != 'ready':
+                sys.exit('Client network namespace failed')
+            ip('link', 'set', 'peer0', 'netns', str(peer.pid))
+            peer.stdin.write('start\n')
+            peer.stdin.flush()
+            for sock in listeners:
+                with sock:
+                    tcp = sock.type == socket.SOCK_STREAM
+                    port = sock.getsockname()[1]
+                    if tcp:
+                        with sock.accept()[0] as conn:
+                            conn.settimeout(4)
+                            if port == 52345 and conn.getsockname() != ('198.51.100.9', 443):
+                                sys.exit('Original TPROXY destination was lost')
+                            payload = conn.recv(5, socket.MSG_WAITALL)
+                            conn.sendall(b'ok')
+                    else:
+                        payload = sock.recv(16)
+                    if payload != b'probe':
+                        sys.exit('Unexpected payload')
+                    print('PASS', 'TCP' if tcp else 'UDP', 'TPROXY' if port == 52345 else 'port 53 REDIRECT')
+            if peer.wait(timeout=6):
+                sys.exit('Client error')
+            print(run('nft', 'list', 'table', 'inet', 'rockpis_guard'))
+        finally:
+            if peer.poll() is None:
+                peer.kill()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--builder', action='store_true', help='CI runner kernel only')
+    parser.add_argument('--client', help=argparse.SUPPRESS)
+    parser.add_argument('--server', help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if os.geteuid():
+        sys.exit('Please run with sudo')
+    if args.client or args.server:
+        check_private(args.client or args.server)
+        return client() if args.client else probe()
+    if os.uname().release != RELEASE and not args.builder:
+        sys.exit('Expected GW1 on the target')
+    print('Target kernel' if not args.builder else 'CI host kernel only', os.uname().release, flush=True)
+    run_ns = ['unshare', '--net', SELF, '--server', namespace()]
+    sys.exit(subprocess.run(run_ns, timeout=45).returncode)
+
+
+if __name__ == '__main__':
+    os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
+    main()

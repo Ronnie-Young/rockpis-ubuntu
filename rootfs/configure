@@ -29,7 +29,7 @@ bootstrap_apt() {
 bootstrap_apt -o APT::Update::Error-Mode=any update
 bootstrap_apt -y --no-install-recommends upgrade
 mapfile -t packages < <(tr ' ' '\n' <packages | sed '/^$/d')
-bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb
+bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb ./installer_debian_arm64_2.5.18.deb
 rm -f "$ca"
 update-ca-certificates --fresh
 test -s /etc/ssl/certs/ca-certificates.crt
@@ -88,6 +88,7 @@ systemctl disable ssh.socket
 systemctl mask systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service ssh.socket
 systemctl enable ssh.service NetworkManager.service systemd-resolved.service systemd-timesyncd.service rockpis-{grow,zram,provision,leds}.service
 systemctl mask NetworkManager-wait-online.service
+bash gateway/install
 systemctl set-default multi-user.target
 systemctl list-unit-files --state=enabled > enabled.txt
 for unit in ssh NetworkManager systemd-resolved rockpis-{grow,zram,provision,leds}; do systemctl is-enabled "$unit.service"; done

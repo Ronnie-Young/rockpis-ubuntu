@@ -19,7 +19,7 @@ import time
 import uuid
 import zlib
 
-KERNEL = '6.18.70-rockpis-v13'
+KERNEL = os.uname().release
 MODEL = 'Radxa ROCK Pi S V1.3 (early, microSD)'
 ROOT_ID = '9a0619f0-ee61-4020-afc2-bfd68ee7734f'
 BOOT_ID = 'ae2d4abe-2406-4a87-8c20-04454f00634a'
@@ -119,7 +119,7 @@ def identity():
     require(read('/proc/device-tree/model') == MODEL and
             read('/proc/device-tree/compatible').split('\0')[:2] == ['radxa,rockpis', 'rockchip,rk3308'],
             '设备树和 V1.3 工程不匹配，已停止')
-    require(os.uname().release == KERNEL, '当前内核和检查基准不匹配，已停止')
+    require(KERNEL in ('6.18.70-rockpis-v13', '6.18.70-rockpis-v13-gw1'), '当前内核和检查基准不匹配，已停止')
     result('PASS', '系统与运行中设备树', 'Ubuntu 26.04 arm64 · RK3308 · ' + KERNEL)
     return True
 
@@ -346,8 +346,11 @@ def ethernet():
     result('PASS', '板载网口 IPv4', '已分配地址')
     dhcp = command('nmcli', '-g', 'DHCP4.OPTION', 'device', 'show', card.name)
     leased = bool(re.search(r'dhcp_server_identifier|dhcp_lease_time|ip_address', dhcp))
-    result('PASS' if leased else 'WARN', 'NetworkManager DHCP 租约',
-           '可见租约选项' if leased else '未见租约，请检查是否手动配址')
+    if not leased and Path('/etc/rockpis-gateway/lan').is_file():
+        result('INFO', '旁路由使用静态地址，请运行 rockpis-gateway-check 核实地址和路由')
+    else:
+        result('PASS' if leased else 'WARN', 'NetworkManager DHCP 租约',
+               '可见租约选项' if leased else '未见租约，请检查是否手动配址')
     route = json.loads(command('ip', '-j', '-4', 'route', 'show', 'default'))
     result('PASS' if any(r.get('dev') == card.name for r in route) else 'WARN', '板载网口默认路由')
 

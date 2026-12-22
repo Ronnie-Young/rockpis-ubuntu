@@ -15,6 +15,14 @@ while read -r hash name; do
     scripts/download.sh "$fw_cache/$name" "$hash" \
         "https://raw.githubusercontent.com/balena-os/linux-firmware/$fw_rev/$name"
 done < manifests/rtl8723ds.sha256
+deb=installer_debian_arm64_2.5.18.deb
+while read -r hash name; do
+    scripts/download.sh "cache/$name" "$hash" "https://github.com/v2rayA/v2rayA/releases/download/v2.5.18/$name"
+done < manifests/v2raya.sha256
+[[ $(tr -d '[:space:]' < "cache/$deb.sha256.txt") == "$(sha256sum "cache/$deb" | cut -d' ' -f1)" ]]
+[[ $(dpkg-deb -f "cache/$deb" Package) == v2raya ]]
+[[ $(dpkg-deb -f "cache/$deb" Architecture) == arm64 ]]
+[[ $(dpkg-deb -f "cache/$deb" Version) == 2.5.18 ]]
 [[ ${1:-} != fetch ]] || exit 0
 led_pkg=output/rockpis-leds_4.1.1_arm64.deb
 [[ $EUID == 0 && -d output/kernel/modules && -f $led_pkg ]]
@@ -29,6 +37,10 @@ depot=$r/tmp/rockpis-build
 mkdir -p "$depot" "$r"/{dev,proc,sys,run,boot}
 cp -r rootfs/. "$depot/"
 cp "$led_pkg" "$depot/"
+cp "cache/$deb" "$depot/"
+cp -r gateway "$depot/"
+cp scripts/check-rockpis.py configs/gateway.modules output/kernel/gateway.required "$depot/"
+cp tests/gateway-https.sh "$depot/"
 touch "$depot/target"
 sed -i "s/@ROOT_PART@/$ROOT_PART/g;s/@ROOT_UUID@/$ROOT_UUID/g;s/@BOOT_PART@/$BOOT_PART/g" "$depot/grow"
 cat >"$r/etc/fstab" <<EOF
@@ -72,6 +84,28 @@ target() {
         SYSTEMD_OFFLINE=1 chroot "$r" "$@"
 }
 target /bin/bash /tmp/rockpis-build/configure
+target systemd-analyze verify --man=no rockpis-gateway.service rockpis-dns.service v2raya.service
+target /usr/sbin/rockpis-gateway --help
+target /usr/sbin/rockpis-gateway-check --help
+target /usr/sbin/rockpis-check --help
+target /usr/sbin/rockpis-gateway-test --help
+# Disposable host-kernel probe. The runner may lack netfilter modules. Never
+# report this as a target test, and do not ignore syntax errors in the guard.
+probe=output/reports/runner-netns.txt
+if unshare --net chroot "$r" /usr/sbin/rockpis-gateway-test --builder >"$probe" 2>&1; then
+    echo 'PASS isolated probe on the CI host kernel only' >>"$probe"
+elif grep -Eqi 'syntax error|unexpected |conflicting protocols|datatype mismatch|No symbol type information' "$probe"; then
+    cat "$probe"; exit 1
+else
+    echo 'UNVERIFIED runner probe failed. Retest with sudo rockpis-gateway-test on GW1.' >>"$probe"
+fi
+cat "$probe"
+# Run version probes in a private network namespace without touching the board or runner rules.
+unshare --net chroot "$r" /usr/bin/v2raya --version >output/reports/v2raya-version.txt 2>&1
+unshare --net chroot "$r" /usr/bin/v2raya_core version >>output/reports/v2raya-version.txt 2>&1
+cat output/reports/v2raya-version.txt
+grep -Eq '^V2RAYA_CORE v?2[.]5[.]18( |$)' output/reports/v2raya-version.txt
+grep -v '^V2RAYA_CORE ' output/reports/v2raya-version.txt | grep -E '(^|[^[:digit:]])2[.]5[.]18([^[:digit:]]|$)'
 # Check the actual target option parser without giving it a physical device.
 target lsblk -nr -o TYPE --version
 for name in rtl8723ds_fw.bin rtl8723ds_config.bin; do

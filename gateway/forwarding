@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+# Also called by v2rayA's transparent-hook with lifecycle-specific arguments.
+test -f /run/rockpis-gateway.active || exit 0
+nft list chain inet rockpis_guard transit >/dev/null
+# Changing ip_forward can reset interface sysctls. Always set it first.
+sysctl -q -w net.ipv4.ip_forward=1
+sysctl -q -w net.ipv4.conf.all.send_redirects=0
+sysctl -q -w net.ipv4.conf.default.send_redirects=0
+if test -d /proc/sys/net/ipv4/conf/end0; then
+    sysctl -q -w net.ipv4.conf.end0.send_redirects=0
+    sysctl -q -w net.ipv4.conf.end0.forwarding=1
+fi

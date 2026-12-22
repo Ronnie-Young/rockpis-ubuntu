@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+read -r cidr router </etc/rockpis-gateway/lan
+test -n "$router"
+# No included config, DHCP range, resolver polling or alternate upstream.
+exec /usr/sbin/dnsmasq --keep-in-foreground --conf-file=/dev/null --pid-file= \
+    --no-resolv --no-poll --no-hosts --bind-interfaces --cache-size=0 \
+    --listen-address="${cidr%/*}" --port=53 --server=127.0.0.1#52353

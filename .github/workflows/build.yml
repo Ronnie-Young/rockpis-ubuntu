@@ -55,7 +55,12 @@ jobs:
         with:
           persist-credentials: false
       - id: inputs
-        run: echo "key=arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/gateway.*','configs/required','dts/**','manifests/patches.sha256') }}" >> "$GITHUB_OUTPUT"
+        name: Check gateway helpers and compute kernel key
+        shell: bash
+        run: |
+          python3 -B tests/test_gateway.py
+          bash -n tests/gateway-https.sh
+          echo "key=arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/gateway.*','configs/required','dts/**','manifests/patches.sha256') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: linux
         with:
@@ -73,6 +78,7 @@ jobs:
           mkdir -p work
           mv output/kernel.tar work/rc3.tar
           tar -xOf work/rc3.tar kernel/config > work/rc3.config
+          tar -xOf work/rc3.tar kernel/rk3308-rock-pi-s.dtb > work/rc3.dtb
       - name: Cross-compile Linux and matching modules
         if: steps.linux.outputs.cache-hit != 'true'
         run: |
@@ -86,6 +92,10 @@ jobs:
         run: |
           tar -xf output/kernel.tar -C output kernel/inputs.sha256 kernel/config kernel/config.rc3 kernel/config.diff kernel/baseline.txt
           sha256sum -c output/kernel/inputs.sha256
+          if [[ -s work/rc3.dtb ]]; then
+            tar -xOf output/kernel.tar kernel/rk3308-rock-pi-s.dtb | cmp - work/rc3.dtb
+            echo "PASS base DTB is byte-identical to the rc3 kernel cache"
+          fi
           echo "digest=$(sha256sum output/kernel.tar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.kernel_only || failure()
@@ -142,6 +152,7 @@ jobs:
             cache/stock/*.bmap
             cache/ref/
             cache/ubuntu-base-*.tar.gz
+            cache/installer_debian_arm64_2.5.18.deb*
       - name: Download checked inputs
         run: |
           python3 scripts/stock.py fetch
@@ -150,15 +161,24 @@ jobs:
         run: sudo env SDNAND="$SDNAND" LED_MODE="$LED_MODE" ./build.sh assemble
       - name: Record verification results and package versions
         run: |
+          printf '%s\n' "$GITHUB_SHA" > output/reports/source-commit.txt
+          cat output/reports/{baseline.txt,gateway-tests.txt,v2raya-version.txt,runner-netns.txt}
           cat output/reports/{RESULT.txt,release,compiler,layout.json,led-tests.txt,hardware-tests.txt,ssh-tests.txt,grow.txt,raw.sha256,downloads.sha256}
           echo '::group::System packages and services'
           cat output/reports/{packages.tsv,enabled.txt,firmware.sha256,builder.tsv,led-config.txt}
           echo '::endgroup::'
+      - name: Save GW1 verification, checksums, configuration diff and package lists
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-gw1-verification
+          path: output/reports/
+          retention-days: 14
+          if-no-files-found: error
       - name: Upload only the flashable XZ file
         id: image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: output/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+          path: output/rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw1.img.xz
           archive: false
           retention-days: 14
           if-no-files-found: error
@@ -169,7 +189,7 @@ jobs:
           DIGEST: ${{ steps.image.outputs.artifact-digest }}
         run: |
           cd output
-          file=rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+          file=rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw1.img.xz
           echo "kernel=$(cat reports/release)" >> "$GITHUB_OUTPUT"
           sha256sum -c "$file.sha256"
           test "$DIGEST" = "$(cut -d' ' -f1 "$file.sha256")"
@@ -178,6 +198,8 @@ jobs:
             printf '直接用 balenaEtcher 烧录到备用 TF 卡。SD NAND=%s，LED=%s。\n\n' "$SDNAND" "$LED_MODE"
             printf 'SHA256\n\n    %s\n\n' "$DIGEST"
             echo '镜像已内置 LED 服务，登录后用 sudo set-leds 切换模式。'
+            echo 'GW1 默认 DHCP，v2rayA 停用。详见 gateway-gw1-verification 内的 GATEWAY.md。'
+            echo '配置差异见 config.diff。runner-netns.txt 只代表 CI 主机，仍需上板验收。'
             echo
             cat reports/RESULT.txt
           } >> "$GITHUB_STEP_SUMMARY"
@@ -203,7 +225,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.release_tag }}
-      FILE: rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz
+      FILE: rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw1.img.xz
       SHA256: ${{ needs.image.outputs.sha256 }}
     steps:
       - name: Fetch and verify the single XZ from this build

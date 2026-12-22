@@ -1,0 +1,16 @@
+[Unit]
+Description=ROCK Pi S single-port IPv4 gateway guard
+Requires=NetworkManager.service
+After=NetworkManager.service systemd-sysctl.service nftables.service
+Before=v2raya.service
+ConditionPathExists=/etc/rockpis-gateway/lan
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/rockpis-gateway activate
+ExecStopPost=/usr/sbin/rockpis-gateway deactivate
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

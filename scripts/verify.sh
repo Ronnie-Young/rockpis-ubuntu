@@ -164,6 +164,7 @@ for service in NetworkManager ssh rockpis-leds rockpis-provision rockpis-grow ro
     test -L "$r/etc/systemd/system/multi-user.target.wants/$service.service"
 done
 cp "$k"/{config,inputs.sha256,compiler,release,files.sha256} "$report/"
+bash scripts/verify-gateway.sh | tee "$report/gateway-tests.txt"
 sha256sum "$img" >"$report/raw.sha256"
 xz -T2 -5 --check=crc64 --stdout "$img" > "$img.xz.tmp"
 xz --format=xz -t "$img.xz.tmp"
@@ -171,4 +172,5 @@ xz --format=xz -dc "$img.xz.tmp" | cmp - "$img"
 mv "$img.xz.tmp" "$img.xz"
 (cd output && sha256sum "$IMAGE.img.xz" >"$IMAGE.img.xz.sha256" && sha256sum -c "$IMAGE.img.xz.sha256" && sha256sum ./*.deb >leds.sha256)
 cat "$img.xz.sha256" output/leds.sha256 | tee "$report/downloads.sha256"
+cp "$img.xz.sha256" "$report/"
 echo '已完成构建。已完成静态验证。等待实机测试。' | tee "$report/RESULT.txt"

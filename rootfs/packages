@@ -6,3 +6,4 @@ tzdata locales procps less file logrotate e2fsprogs fdisk gdisk cloud-guest-util
 initramfs-tools busybox-initramfs gzip linux-firmware-realtek
 device-tree-compiler gpiod i2c-tools spi-tools alsa-utils libiio-utils lm-sensors usb.ids
 python3-libgpiod python3-spidev python3-smbus
+nftables iptables bind9-dnsutils tcpdump conntrack iputils-arping dnsmasq-base

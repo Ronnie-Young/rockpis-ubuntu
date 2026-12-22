@@ -1,0 +1,31 @@
+# Installed atomically by rockpis-gateway. Never copy the upstream proxy rules.
+table inet rockpis_guard {
+    chain ingress_count {
+        type filter hook prerouting priority -160; policy accept;
+        iifname "end0" ip saddr @LAN@ ip daddr @ADDR@ udp dport 53 counter comment "dns_udp_in"
+        iifname "end0" ip saddr @LAN@ ip daddr @ADDR@ tcp dport 53 counter comment "dns_tcp_in"
+    }
+    chain local_in {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        meta l4proto ipv6-icmp accept
+        udp sport 67 udp dport 68 accept
+        udp sport 547 udp dport 546 accept
+        iifname "end0" ip saddr @LAN@ ip daddr @ADDR@ tcp dport 22 counter accept
+        iifname "end0" ip saddr @LAN@ ip protocol icmp accept
+        iifname "end0" ip saddr @LAN@ ip daddr @ADDR@ meta l4proto { tcp, udp } th dport 53 counter accept comment "dns_local"
+        iifname "end0" ip saddr @LAN@ meta l4proto { tcp, udp } th dport 52353 ct status dnat ct original proto-dst 53 counter accept comment "dns_redirect"
+        iifname "end0" ip saddr @LAN@ tcp dport 52345 ct status dnat ct original ip daddr != @ADDR@ counter accept comment "redirect_tcp"
+        iifname "end0" ip saddr @LAN@ fib daddr type != local tcp dport 1-65535 counter accept comment "proxy_tcp"
+        iifname "end0" ip saddr @LAN@ fib daddr type != local udp dport 1-65535 counter accept comment "proxy_udp"
+        counter drop
+    }
+    chain transit {
+        type filter hook forward priority filter; policy drop;
+        # A direct ICMP path probe only. TCP/UDP must use the local core, even DIRECT.
+        iifname "end0" oifname "end0" ip saddr @LAN@ icmp type echo-request counter accept
+        iifname "end0" oifname "end0" ip daddr @LAN@ icmp type echo-reply ct state established counter accept
+        counter drop comment "unhandled"
+    }
+}

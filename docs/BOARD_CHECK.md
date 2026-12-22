@@ -4,20 +4,24 @@
 
 ## 在开发板终端执行
 
-检查脚本随源码提供，镜像未预装。以下整段粘贴到已登录的开发板终端。脚本暂存于内存，下载和校验成功后由板上已有的 Python 执行，退出后自动删除。若校验失败请停止，核对最新版说明和脚本是否来自同一版本。
+GW1 已预装，直接在开发板执行 `sudo rockpis-check` 和 `sudo rockpis-gateway-check`。详细步骤见[网关验收](GATEWAY.md)。
+
+旧版 rc2、rc3 如需验证，请使用下面的命令。脚本暂存于内存，下载和校验成功后由板上已有的 Python 执行，退出后自动删除。若校验失败请停止，核对说明和脚本是否来自同一版本。
 
 ```bash
 (
     set -e
     f=$(mktemp /dev/shm/rockpis-check.XXXXXX)
     trap 'rm -f "$f"' EXIT
-    curl -fsSL https://raw.githubusercontent.com/Ronnie-Young/rockpis-ubuntu/main/scripts/check-rockpis.py -o "$f"
+    curl -fsSL https://raw.githubusercontent.com/Ronnie-Young/rockpis-ubuntu/748e91c1f357dfd54739d5235e2f44ae0aa32c5e/scripts/check-rockpis.py -o "$f"
     echo "eb9750ef50cc89b4724690ef2156730a6baa870619013f63ee08492999c4af5e  $f" | sha256sum -c -
     sudo /usr/bin/python3 -I -B "$f"
 )
 ```
 
 默认执行只读检查。需要测试联网和读写时，在最后一条命令的 `"$f"` 后追加 ` --full`。报告直接显示在终端，末尾有 CHECK END 表示执行完毕。报告不会自动上传。
+
+GW1 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `f2248ef8b54ea933b14ae141746be3b6e31a9ba7c6ab88d2574896fc84547ef5`。
 
 ## 两种检查分别做什么
 

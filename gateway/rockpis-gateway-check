@@ -1,0 +1,143 @@
+#!/usr/bin/python3 -I
+"""ROCK Pi S GW1. No network probes, file writes, rule changes or service restarts."""
+import argparse
+import gzip
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+BASE = Path('/usr/lib/rockpis/gateway')
+LAN = Path('/etc/rockpis-gateway/lan')
+KERNEL = '6.18.70-rockpis-v13-gw1'
+ERRORS = []
+
+
+def check(value, label):
+    print('[PASS]' if value else '[FAIL]', label)
+    if not value:
+        ERRORS.append(label)
+
+
+def run(*args, optional=False):
+    p = subprocess.run(args, capture_output=True, text=True, timeout=15)
+    if p.returncode and not optional:
+        raise RuntimeError(' '.join(args) + ' ' + p.stderr.strip()[:120])
+    return p.stdout.strip()
+
+
+def paths(rules, routes):
+    marked = [r for r in rules if 'fwmark' in r]
+    matching = []
+    for rule in marked:
+        mark = int(str(rule['fwmark']), 0)
+        mask = int(str(rule.get('fwmask', '0xffffffff')), 0)
+        if mark == 0x40 and mask == 0xc0:
+            matching.append(rule)
+    local = [r for r in routes if r.get('type') == 'local' and r.get('dev') == 'lo'
+             and r.get('dst', 'default') in ('default', '0.0.0.0/0')]
+    paired = len(matching) == len(local) == 1 and str(local[0].get('table')) == str(matching[0]['table'])
+    return matching, local, paired
+
+
+def base():
+    check(os.uname().release == KERNEL, 'GW1 ' + os.uname().release)
+    with gzip.open('/proc/config.gz', 'rt') as f:
+        missing = set((BASE / 'gateway.required').read_text().splitlines()) - set(f.read().splitlines())
+    check(not missing, '内核配置 ' + ' '.join(sorted(missing)))
+    bad = []
+    for name in (BASE / 'gateway.modules').read_text().splitlines():
+        if (run('modinfo', '-F', 'vermagic', name, optional=True).split()[:1] != [KERNEL]
+                or not run('modprobe', '--show-depends', name, optional=True)):
+            bad.append(name)
+    check(not bad, '模块版本与依赖 ' + ' '.join(bad))
+    check('nf_tables' in run('iptables', '--version'), 'iptables-nft')
+    check(run('dpkg-query', '-W', '-f=${Version}', 'v2raya') == '2.5.18', 'v2rayA 软件包')
+    check(run('systemctl', 'is-active', 'ssh', optional=True) == 'active', 'SSH')
+    check(run('systemctl', 'is-active', 'rockpis-leds', optional=True) == 'active'
+          and 'MODE=io' in Path('/etc/default/rockpis-leds').read_text().splitlines(), 'LED 蓝写绿读预设')
+    check(Path('/etc/resolv.conf').readlink() == Path('/run/systemd/resolve/stub-resolv.conf')
+          and run('systemctl', 'is-active', 'systemd-resolved', optional=True) == 'active', 'resolved 存根')
+    check(run('timedatectl', 'show', '-p', 'NTPSynchronized', '--value', optional=True) == 'yes',
+          '时间已同步，未同步时先检查 NTP')
+    print(run('free', '-m'))
+    logs = run('journalctl', '-k', '-b', '-q', '--no-pager', '-o', 'cat')
+    check(logs and not re.search(r'out of memory|oom-kill|killed process', logs, re.I),
+          '有本次启动的内核日志且未见 OOM')
+    print(run('ip', '-br', 'address', 'show', 'dev', 'end0'))
+    print(run('ip', '-4', 'route', 'show', 'default'))
+    print(run('ip', '-6', 'route', 'show', 'default'))
+    print(run('sysctl', 'net.ipv4.ip_forward', 'net.ipv4.conf.end0.forwarding',
+              'net.ipv4.conf.all.send_redirects', 'net.ipv4.conf.default.send_redirects',
+              'net.ipv4.conf.end0.send_redirects', 'net.ipv4.conf.all.rp_filter',
+              'net.ipv4.conf.end0.rp_filter', 'net.ipv6.conf.all.forwarding'))
+
+
+def inspect(expect):
+    base()
+    sockets = run('ss', '-H', '-lntu')
+    relevant = [line for line in sockets.splitlines() if re.search(r':(22|53|2017|2017[012]|52345|52353)\s', line)]
+    print('\n'.join(relevant))
+    panels = [line.split()[4] for line in relevant if line.split()[4].endswith(':2017')]
+    check(all(p == '127.0.0.1:2017' for p in panels), '面板未向 LAN 暴露')
+    rules = json.loads(run('ip', '-j', '-4', 'rule', 'show'))
+    routes = json.loads(run('ip', '-j', '-4', 'route', 'show', 'table', 'all'))
+    print(run('ip', '-4', 'rule', 'show'))
+    print(run('ip', '-4', 'route', 'show', 'table', 'all'))
+    marked, local, paired = paths(rules, routes)
+    # Do not call nft on a fresh system before nf_tables is loaded.
+    nft = run('nft', '-nn', 'list', 'ruleset') if Path('/sys/module/nf_tables').exists() else ''
+    print('\n'.join(line for line in nft.splitlines() if re.search(
+        r'^(table )|hook |tproxy |redirect to|comment "|mark &|ct mark set', line)))
+    proxy = re.findall(r'^table \S+ v2raya\w* ', nft, flags=re.M)
+    guard = 'table inet rockpis_guard ' in nft
+    if LAN.exists():
+        cidr, router = LAN.read_text().split()
+        addr = ipaddress.IPv4Interface(cidr)
+        check(cidr in run('ip', '-4', '-o', 'addr', 'show', 'dev', 'end0').split(), '静态地址 ' + str(addr))
+        default = [r for r in routes if r.get('dst') == 'default' and str(r.get('table', 'main')) in ('254', 'main')]
+        check(len(default) == 1 and default[0].get('gateway') == router and default[0].get('dev') == 'end0',
+              '唯一 IPv4 默认网关 ' + router)
+        check(guard and 'hook forward' in nft and run('systemctl', 'is-active', 'rockpis-gateway',
+              optional=True) == 'active', '单网口保护')
+        values = run('sysctl', '-n', 'net.ipv4.ip_forward', 'net.ipv4.conf.end0.forwarding',
+                     'net.ipv4.conf.all.send_redirects', 'net.ipv4.conf.default.send_redirects',
+                     'net.ipv4.conf.end0.send_redirects', 'net.ipv6.conf.all.forwarding')
+        check(values.split() == ['1', '1', '0', '0', '0', '0'], 'IPv4 转发开启、重定向与 IPv6 转发关闭')
+    else:
+        check(expect != 'tproxy' and not guard and not panels and run('sysctl', '-n', 'net.ipv4.ip_forward') == '0',
+              '未部署网关，默认面板和转发关闭')
+    if expect == 'stopped':
+        check(not proxy and not marked and not local and not panels, '服务停止后无残余代理表、策略路由或面板')
+    elif expect == 'tproxy':
+        check(bool(panels) and run('systemctl', 'is-active', 'v2raya', optional=True) == 'active', '面板已启动')
+        check(paired and len([r for r in rules if 'fwmark' in r]) == 1,
+              '2.5.18 唯一 0x40/0xc0 策略与同表 local default dev lo 匹配')
+        tproxy = run('nft', 'list', 'table', 'inet', 'v2raya', optional=True)
+        entries = [line for line in tproxy.splitlines() if 'tproxy ip to ' in line]
+        check(len(entries) == 1 and re.search(r'mark & 0x0*c0 == 0x0*40', entries[0])
+              and '127.0.0.1:52345' in entries[0] and 'ct mark' in tproxy, 'IPv4 TPROXY 标记且没有重复规则')
+        check(all(any(line.startswith(proto) and ':52345 ' in line for line in relevant)
+                  for proto in ('tcp', 'udp')), 'TCP 和 UDP 透明监听')
+        fallback = run('systemctl', 'is-active', 'rockpis-dns', optional=True) == 'active'
+        redir = 'redirect to :52353' in tproxy and 'dns_prerouting' in tproxy
+        check(fallback != redir and all(any(line.startswith(proto) and ':52353 ' in line
+              for line in relevant) for proto in ('tcp', 'udp')), 'DNS 入口与 TCP/UDP 监听，仍需客户端查询')
+    print('请在独立客户端确认 DNS、HTTPS、UDP 与 IPv6 路径。检查结果不代表代理出站成功。')
+
+
+if __name__ == '__main__':
+    os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--expect', choices=['show', 'tproxy', 'stopped'], default='show')
+    arg = parser.parse_args()
+    if os.geteuid():
+        sys.exit('需要 sudo')
+    try:
+        inspect(arg.expect)
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as err:
+        sys.exit('检查无法完成 ' + str(err))
+    sys.exit(int(bool(ERRORS)))
