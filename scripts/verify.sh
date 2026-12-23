@@ -165,6 +165,7 @@ for service in NetworkManager ssh rockpis-leds rockpis-provision rockpis-grow ro
 done
 cp "$k"/{config,inputs.sha256,compiler,release,files.sha256} "$report/"
 bash scripts/verify-gateway.sh | tee "$report/gateway-tests.txt"
+bash scripts/verify-drivers.sh | tee "$report/driver-tests.txt"
 sha256sum "$img" >"$report/raw.sha256"
 xz -T2 -5 --check=crc64 --stdout "$img" > "$img.xz.tmp"
 xz --format=xz -t "$img.xz.tmp"

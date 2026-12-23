@@ -4,6 +4,12 @@
 
 Linux [v6.18.70 Netfilter](https://github.com/gregkh/linux/tree/v6.18.70/net/netfilter) 对应本仓库的 [配置增量](../configs/gateway.config)。保留原有版本、补丁及 DTS。v2rayA [发行包](https://github.com/v2rayA/v2rayA/releases/tag/v2.5.18) 与同版本的 v2raya_core 和规则数据由 [双重摘要](v2raya.sha256) 固定。分析代码为 [479c0850](https://github.com/v2rayA/v2rayA/tree/479c0850f71323d8267d2a9ee89b671a535d98bb)，核对 [包清单](https://github.com/v2rayA/v2rayA/blob/v2.5.18/install/nfpm/v2raya.yaml)、[后端探测](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/kernel/iptables/utils.go)、[规则清理](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/kernel/v2ray/transparent.go) 和 [SQLite 状态](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/db/sqlite.go)。其余网关工具通过同一 Ubuntu 快照安装。分发前应核对 v2rayA、核心、规则数据与固件各自的许可证。
 
+## GW2 驱动增量
+
+GW2 沿用同一 Linux 6.18.70、同一套 Armbian 板级补丁和 [v13.dtsi](../dts/v13.dtsi)。[expansion.config](../configs/expansion.config) 的符号依据固定版本的 [Kconfig/Makefile/驱动源码](https://github.com/gregkh/linux/tree/v6.18.70) 逐项核对；[gw1.config](../configs/gw1.config) 是验证包原文，[gw1-config.sha256](gw1-config.sha256) 固定其摘要；[module-review.csv](../docs/module-review.csv) 与 [package-review.csv](../docs/package-review.csv) 给出原厂 776/104 行的现代映射和未纳入理由。`configs/firmware.map` 记录驱动、固件、Ubuntu 包和必要性边界；`docs/CONFIG_AUDIT.md` 记录符号、隐藏依赖、别名、默认状态及可选玩法 01/02/03/04/07/09。
+
+GW2 新增的官方包版本（Ubuntu 26.04 resolute ARM64 快照；构建时由 `rootfs/configure` 和 `apt-policy.txt` 记录实际版本）：`exfatprogs` 1.3.2-1、`wireguard-tools` 1.0.20250521-1ubuntu1、`linux-firmware-mediatek` 20260319.git217ca6e4-0ubuntu1、`firmware-ath9k-htc` 1.4.0-108-gd856466+dfsg1-1.4。固件来自这些 Ubuntu 分拆包；`linux-firmware-realtek` 为 GW1 已有。没有加入 Broadcom/Intel USB 蓝牙固件包。
+
 ## 制作镜像的输入
 
 | 组件 | 引用与锁定方式 |

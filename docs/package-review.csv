@@ -1,0 +1,105 @@
+radxa_name_without_gw1_name_match,modern_equivalent,decision,reason
+bc,bc,不加入,Ubuntu 26.04 仍有 bc，但 GW2 运行/构建不需要该计算器；不为了旧镜像包清单新增。
+binutils,binutils,不加入,不安装开发工具链/链接器；当前镜像只运行，不在板上编译。
+binutils-aarch64-linux-gnu,binutils-aarch64-linux-gnu,不加入,交叉 binutils 只应在 CI/开发机；不进目标 rootfs。
+binutils-common,binutils-common,不加入,binutils 开发工具链数据；目标系统不需要。
+cpio,cpio,不加入,GW1 的 initramfs-tools/busybox-initramfs 路径已工作；镜像装配不需要 cpio 命令（host/CI 工具不入 rootfs）。
+dirmngr,dirmngr,不加入,GW1 只装 gpgv 用于 apt 验签；不装 keyserver/证书管理守护进程 dirmngr。
+gcc-10-base,gcc-16-base,已有现代替代,GW1 已安装 gcc-16-base；这是 GCC 运行库基础包，不是整套编译工具链。
+gnupg,gnupg,不加入,仅 gpgv 满足 apt 验签；不需要完整 GnuPG。
+gnupg-l10n,gnupg-l10n,不加入,GnuPG 的本地化；随完整 GnuPG 才需要，GW1 未安装。
+gnupg-utils,gnupg-utils,不加入,GnuPG 工具集的一部分；完整 GnuPG 不安装。
+gnupg2,gnupg,不加入,gnupg2 是 gnupg 的兼容名；完整 GnuPG 不安装。
+gpg,gpg,不加入,仅 gpgv；不需要交互式 gpg 和私钥代理。
+gpg-agent,gpg-agent,不加入,不需要 GnuPG 私钥 agent；GW2 不存私钥。
+gpg-wks-client,gpg-wks-client,不加入,WKS 邮件密钥发布客户端，不是服务器运行依赖。
+gpg-wks-server,gpg-wks-server,不加入,WKS 邮件密钥服务器，GW2 不提供该服务。
+gpgconf,gpgconf,不加入,GnuPG 配置工具；仅在完整 GnuPG 栈中需要。
+gpgsm,gpgsm,不加入,S/MIME 工具；无证书管理需求，GW1 未安装。
+isc-dhcp-client,dhcpcd-base,已有现代替代,GW1 使用 NetworkManager + 已安装的 dhcpcd-base；没有 isc-dhcp-client 的旧 DHCP 脚本依赖。
+libapt-pkg6.0,libapt-pkg7.0,已有现代替代,GW1 已安装 libapt-pkg7.0；6.0 是 20.04 的旧 ABI 库，不需要保留旧 .so。
+libargon2-1,libargon2-1,不加入,GnuPG/cryptsetup 相关运行库；GW1 无依赖，GW2 也未装 cryptsetup。
+libasn1-8-heimdal,libasn1-8t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libasound2,libasound2t64,已有现代替代,GW1 已有 t64 名称的 libasound2t64（ALSA 运行库）。
+libassuan0,libassuan9,不加入,GnuPG 的 IPC 运行库；完整 GnuPG 未装。现代 ABI 名称是 libassuan9。
+libbinutils,libbinutils,不加入,binutils 运行库；目标系统不做开发/反汇编链接。
+libcanberra0,libcanberra0,不加入,桌面事件声音库；GW2 无桌面/声音主题，不需要。
+libcbor0.6,libcbor0.10,已有现代替代,GW1 已安装 libcbor0.10；0.6 为旧 ABI。
+libcryptsetup12,libcryptsetup12,不加入,内核已启用 dm-crypt/verity，但本轮不装 cryptsetup/LUKS 用户工具，故无该库依赖。
+libctf-nobfd0,libctf-nobfd0,不加入,CTF 调试数据运行库（无 BFD），随开发工具链；不需要。
+libctf0,libctf0,不加入,CTF 调试数据运行库，随开发工具链；目标系统不需要。
+libcurl3-gnutls,libcurl3t64-gnutls,已有现代替代,GW1 已安装 libcurl3t64-gnutls，旧 20.04 名称被 t64 迁移取代。
+libdb5.3,libdb5.3t64,已有现代替代,GW1 已安装 libdb5.3t64。
+libdevmapper1.02.1,libdevmapper1.02.1,不加入,kernel device-mapper 已启用；但镜像不装 dmsetup/ LVM 用户工具，故不引入该库。
+libdns-export1109,bind9-libs,已有现代替代,GW1 已安装 bind9-libs；BIND 9 的 export 库已被移除，不能复用旧 ABI，现代库随 BIND 打包。
+libelf1,libelf1t64,已有现代替代,GW1 已安装 libelf1t64。
+libext2fs2,libext2fs2t64,已有现代替代,GW1 已安装 libext2fs2t64。
+libffi7,libffi8,已有现代替代,GW1 已安装 libffi8；libffi7 为 20.04 ABI。
+libgcc1,libgcc-s1,已有现代替代,GW1 已安装 libgcc-s1（GCC 16 运行库）；libgcc1 是旧 GCC 名称。
+libgdbm-compat4,libgdbm-compat4t64,已有现代替代,GW1 已安装 libgdbm-compat4t64。
+libgdbm6,libgdbm6t64,已有现代替代,GW1 已安装 libgdbm6t64。
+libglib2.0-0,libglib2.0-0t64,已有现代替代,GW1 已安装 libglib2.0-0t64。
+libgnutls30,libgnutls30t64,已有现代替代,GW1 已安装 libgnutls30t64。
+libgpm2,libgpm2,不加入,控制台鼠标库；仅完整 vim 等可选依赖，目标系统不需要。
+libgssapi3-heimdal,libgssapi3t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libhcrypto4-heimdal,libhcrypto5t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libheimbase1-heimdal,libheimbase1t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libheimntlm0-heimdal,libheimntlm0t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libhogweed5,libhogweed6t64,已有现代替代,GW1 已安装 libhogweed6t64；5.x 是旧 Nettle 配套 ABI。
+libhx509-5-heimdal,libhx509-5t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libisc-export1105,bind9-libs,已有现代替代,GW1 已安装 bind9-libs；旧 libisc-export 已随 BIND 升级移除。
+libjson-c4,libjson-c5,已有现代替代,GW1 已安装 libjson-c5。
+libkrb5-26-heimdal,libkrb5-26t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libksba8,libksba8,不加入,GnuPG 的 X.509/CMS 库；完整 GnuPG 未装。
+libldap-2.4-2,libldap2,已有现代替代,GW1 已安装 libldap2（2.6.x）；2.4 ABI 不保留。
+libltdl7,libltdl7,不加入,libtool dlopen 封装，通常随桌面/开发库；GW1 无依赖。
+libmagic1,libmagic1t64,已有现代替代,GW1 已安装 libmagic1t64。
+libmpdec2,libmpdec4,不加入,Python decimal 旧 ABI/运行库；GW1 的 Python 3.14 已自带现代版本且未装此包。
+libncurses6,libncursesw6,已有现代替代,GW1 已安装 libncursesw6；现代系统使用宽字符 ncurses 运行库，旧 libncurses6 不单独保留。
+libnettle7,libnettle8t64,已有现代替代,GW1 已安装 libnettle8t64。
+libnpth0,libnpth0t64,不加入,GnuPG 的线程库；完整 GnuPG 未装。
+libogg0,libogg0,不加入,Ogg 容器库；无 Ogg/Vorbis 播放需求，GW1 未安装。
+libparted2,libparted2t64,不加入,parted 的库；GW1 用 gdisk/fdisk，不需要该库。
+libpcre3,libpcre2-8-0,已有现代替代,GW1 已安装 libpcre2-8-0；旧 PCRE1（libpcre3）已不是现代简单必需依赖。
+libperl5.30,libperl5.40,已有现代替代,GW1 已安装 libperl5.40。
+libpolkit-agent-1-0,libpolkit-agent-1-0,不加入,无桌面/Polkit 授权代理；网络与 LED 管理走 sudo。
+libpolkit-gobject-1-0,libpolkit-gobject-1-0,不加入,无 polkitd 消费者；GW1 未安装。
+libprocps8,libproc2-0,已有现代替代,GW1 已安装 libproc2-0（procps-ng 4 时代命名）。
+libpsl5,libpsl5t64,已有现代替代,GW1 已安装 libpsl5t64。
+libpython3.8,libpython3.14,不加入,Python 3.8 共享库已不存在；GW1 的 python3.14 使用 minimal/stdlib 包，未安装独立 libpython3.14 共享库。
+libpython3.8-minimal,libpython3.14-minimal,已有现代替代,GW1 已安装 Python 3.14 的 minimal 运行库。
+libpython3.8-stdlib,libpython3.14-stdlib,已有现代替代,GW1 已安装 Python 3.14 的 stdlib。
+libreadline8,libreadline8t64,已有现代替代,GW1 已安装 libreadline8t64。
+libroken18-heimdal,libroken19t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+libsemanage1,libsemanage2,已有现代替代,GW1 已安装 libsemanage2。
+libsepol1,libsepol2,已有现代替代,GW1 已安装 libsepol2。
+libssh-4,libssh-4,不加入,OpenSSH 自身不依赖 libssh；GW1 未安装该库。
+libssl1.1,libssl3t64,已有现代替代,GW1 已安装 libssl3t64；OpenSSL 1.1 ABI 不再保留。
+libtdb1,libtdb1,不加入,Samba/tdb 库；GW2 不装 Samba/NSS 数据库，GW1 未安装。
+libunistring2,libunistring5,已有现代替代,GW1 已安装 libunistring5。
+libvorbis0a,libvorbis0a,不加入,Vorbis 解码库；无该音频格式需求，GW1 未安装。
+libvorbisfile3,libvorbisfile3,不加入,Vorbis 文件解码库；无该音频格式需求，GW1 未安装。
+libwind0-heimdal,libwind0t64-heimdal,不加入,Heimdal 运行库在 26.04 已改为 t64 名称；GW1 无 Heimdal/Samba/AD 消费者，未安装也不新增。
+linux-4.4-rock-pi-s-latest,,仅旧BSP,Radxa 4.4 内核元包；GW2 使用工程自编 6.18.70-rockpis-v13-gw2 内核，不从 Ubuntu 装旧内核。
+linux-firmware-image-4.4.143-65-rockchip-g58431d38f8f3,linux-firmware-realtek,已有现代替代,旧 4.4 firmware-image 由按厂商拆分的 Ubuntu linux-firmware-* 包取代；GW1 已有 linux-firmware-realtek，GW2 另加 mediatek 与 ath9k-htc。
+linux-headers-4.4.143-65-rockchip-g58431d38f8f3,,仅旧BSP,原厂私有 4.4 headers；GW1/GW2 不提供对应开发头，也不能用 Ubuntu 通用 headers 配微调内核。
+linux-image-4.4.143-65-rockchip-g58431d38f8f3,,仅旧BSP,原厂 4.4 内核镜像二进制；GW2 由工程内核构建产出 6.18.70 Image，不复制旧内核。
+lsb-base,sysvinit-utils,已有现代替代,26.04 的 lsb-base 仍是过渡包，依赖 sysvinit-utils；GW1 已直接安装后者。
+lz4,lz4,不加入,内核已启用 LZ4/ZSTD 压缩支持；rootfs 无 lz4 CLI 需求，GW1 未安装。
+mime-support,media-types,已有现代替代,mime-support 已不再提供；现代 /etc/mime.types 由 media-types 提供，GW1 已安装。
+net-tools,iproute2,已有现代替代,GW1 已安装 iproute2；ifconfig/route 可由 ip 命令覆盖，不新增 net-tools。
+networkmanager-patch,,仅旧BSP,Radxa 对 NetworkManager 的私有补丁；GW2 用 Ubuntu 26.04 官方 network-manager，不移植旧补丁。
+parted,gdisk,已有现代替代,GW1 已有 gdisk（GPT）与 fdisk；分区查看/修改不需要再装 parted。
+perl-modules-5.30,perl-modules-5.40,已有现代替代,GW1 已安装 perl-modules-5.40。
+pinentry-curses,pinentry-curses,不加入,GnuPG 密码输入前端；不安装 GnuPG agent，故不需。
+policykit-1,polkitd,不加入,polkitd 是现代包名；GW2 是无桌面网关，NetworkManager 由 sudo/配置管理，不需要 Polkit 守护进程。
+resize-assistant,cloud-guest-utils,已有现代替代,旧 Radxa 扩容助手由已安装的 cloud-guest-utils（growpart）与工程脚本替代；不搬旧 vendor 脚本。
+rockchip-adbd,,仅旧BSP,Rockchip ADB 调试守护进程；GW2 不装 ADB，调试走 UART0/SSH。
+rockchip-overlay,,仅旧BSP,旧 Rockchip overlay 用户态；GW2 用工程 DTB/overlay 文件与 scripts/overlays.py，不需要该包。
+rtl8723ds-firmware,linux-firmware-realtek,已有现代替代,GW1 已安装 linux-firmware-realtek；其中 rtw88/rtw8723d_fw.bin.zst 提供板载 SDIO Wi-Fi。板载 UART 蓝牙的 rtl8723ds_fw/config 不在该包，另由 manifests/rtl8723ds.sha256 固定的资产提供。
+sound-theme-freedesktop,sound-theme-freedesktop,不加入,桌面声音主题；GW2 无桌面音频栈。
+ssh,openssh-client+openssh-server,已有现代替代,GW1 已安装 openssh-client 和 openssh-server；ssh 只是元包。
+u-boot-tools,u-boot-tools,不加入,引导链冻结，boot.scr 由 CI 主机工具生成；目标 rootfs 不需要 mkimage/dtoc。
+vim,vim-tiny,已有现代替代,GW1 已安装 vim-tiny（+vim-common）；不装完整 vim。
+vim-runtime,vim-tiny,已有现代替代,GW1 的 vim-tiny/vim-common 已提供基础运行文件；不装完整 vim-runtime（体积大、桌面增强）。
+xxd,xxd,不加入,可选 hex dump 工具，GW1 未安装；没有运行依赖，需要时可用 od。

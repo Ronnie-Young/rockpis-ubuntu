@@ -11,6 +11,7 @@ import mmap
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
 import struct
 import subprocess
@@ -19,6 +20,10 @@ import time
 import uuid
 import zlib
 
+BASELINE = '6.18.70-rockpis-v13'
+GW1 = '6.18.70-rockpis-v13-gw1'
+GW2 = '6.18.70-rockpis-v13-gw2'
+RELEASES = (BASELINE, GW1, GW2)
 KERNEL = os.uname().release
 MODEL = 'Radxa ROCK Pi S V1.3 (early, microSD)'
 ROOT_ID = '9a0619f0-ee61-4020-afc2-bfd68ee7734f'
@@ -59,6 +64,36 @@ W1_SLAVE_THERM=m SENSORS_LM75=m SENSORS_INA2XX=m SENSORS_SHT3x=m SENSORS_SHT4x=m
 TI_ADS1015=m BMP280=m BME680=m DHT11=m BH1750=m INV_MPU6050_I2C=m""".split()
 ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C.UTF-8', 'HOME': '/nonexistent',
        'SYSTEMD_COLORS': '0', 'SYSTEMD_PAGER': 'cat'}
+EXPANSION_REQUIRED = Path('/usr/lib/rockpis/expansion.required')
+EXPANSION_MODULES = Path('/usr/lib/rockpis/expansion.modules')
+FIRMWARE_ROOTS = (Path('/lib/firmware'), Path('/usr/lib/firmware'))
+GW2_TOOLS = ('mkfs.exfat', 'fsck.exfat', 'wg')
+GW2_FEATURE_MODULES = ('exfat', 'ntfs3', 'wireguard', 'uvcvideo')
+# Software that must be in the image for the drivers and tools promised by GW2.
+# Hardware that merely uses one of these files is optional and is never rated PASS.
+GW2_FIRMWARE = (
+    'rtlwifi/rtl8723aufw_A.bin',
+    'rtlwifi/rtl8723aufw_B.bin',
+    'rtlwifi/rtl8723aufw_B_NoBT.bin',
+    'rtlwifi/rtl8188eufw.bin',
+    'rtlwifi/rtl8192cufw_A.bin',
+    'rtlwifi/rtl8192cufw_B.bin',
+    'rtlwifi/rtl8192cufw_TMSC.bin',
+    'rtlwifi/rtl8192eu_nic.bin',
+    'rtlwifi/rtl8723bu_nic.bin',
+    'rtlwifi/rtl8188fufw.bin',
+    'rtlwifi/rtl8710bufw_SMIC.bin',
+    'rtlwifi/rtl8710bufw_UMC.bin',
+    'rtlwifi/rtl8192fufw.bin',
+    'rtlwifi/rtl8192cufw.bin',
+    'rtw88/rtw8723d_fw.bin',
+    'rt2870.bin',
+    'mt7601u.bin',
+    'ath9k_htc/htc_7010-1.4.0.fw',
+    'ath9k_htc/htc_9271-1.4.0.fw',
+    'rtl_bt/rtl8723ds_fw.bin',
+    'rtl_bt/rtl8723ds_config.bin',
+)
 EVENTS = Counter()
 
 
@@ -119,7 +154,8 @@ def identity():
     require(read('/proc/device-tree/model') == MODEL and
             read('/proc/device-tree/compatible').split('\0')[:2] == ['radxa,rockpis', 'rockchip,rk3308'],
             '设备树和 V1.3 工程不匹配，已停止')
-    require(KERNEL in ('6.18.70-rockpis-v13', '6.18.70-rockpis-v13-gw1'), '当前内核和检查基准不匹配，已停止')
+    require(KERNEL in RELEASES,
+            f'当前内核 {KERNEL} 不在检查基准（{", ".join(RELEASES)}）中，已停止')
     result('PASS', '系统与运行中设备树', 'Ubuntu 26.04 arm64 · RK3308 · ' + KERNEL)
     return True
 
@@ -413,14 +449,80 @@ def leds(node):
     return True
 
 
-def drivers():
+def expansion_entries():
+    require(EXPANSION_REQUIRED.is_file(), '缺少 GW2 扩展配置清单 '+str(EXPANSION_REQUIRED))
+    entries = []
+    for line in read(EXPANSION_REQUIRED).splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        require(re.fullmatch(r'[A-Za-z0-9_]+=[ym]', line), 'GW2 扩展配置清单格式异常')
+        entries.append(line)
+    require(entries, 'GW2 扩展配置清单为空')
+    return entries
+
+
+def expansion_modules():
+    require(EXPANSION_MODULES.is_file(), '缺少 GW2 扩展模块清单 '+str(EXPANSION_MODULES))
+    modules = []
+    for line in read(EXPANSION_MODULES).splitlines():
+        name = line.strip()
+        if not name or name.startswith('#'):
+            continue
+        require(re.fullmatch(r'[A-Za-z0-9_.+-]+', name), 'GW2 扩展模块清单格式异常')
+        modules.append(name)
+    require(modules, 'GW2 扩展模块清单为空')
+    require(len(modules) == len(set(modules)), 'GW2 扩展模块清单有重复项')
+    return modules
+
+
+def config_requirements(release):
+    require(release in RELEASES, f'未知内核版本 {release}')
+    required = ['CONFIG_'+name for name in REQUIRED]
+    if release == GW2:
+        required.extend('CONFIG_'+entry for entry in expansion_entries())
+    return required
+
+
+def kernel_flags():
     with gzip.open('/proc/config.gz', 'rt') as f:
-        flags = set(f.read().splitlines())
-    missing = [k for k in REQUIRED if 'CONFIG_'+k not in flags]
+        return set(f.read().splitlines())
+
+
+def tool_path(name):
+    return shutil.which(name, path=ENV['PATH'])
+
+
+def missing_firmware():
+    missing = []
+    for name in GW2_FIRMWARE:
+        found = False
+        for root in FIRMWARE_ROOTS:
+            for candidate in (root/name, root/(name+'.zst')):
+                try:
+                    if candidate.is_file() and candidate.stat().st_size > 0:
+                        found = True
+                        break
+                except OSError:
+                    pass
+            if found:
+                break
+        if not found:
+            missing.append(name)
+    return missing
+
+
+def drivers():
+    flags = kernel_flags()
+    required = config_requirements(KERNEL)
+    missing = [k for k in required if k not in flags]
     require(not missing, '缺失或配置不同 '+' '.join(missing[:8]))
-    result('PASS', '运行中内核', f'{len(REQUIRED)} 项必需配置与工程一致')
+    result('PASS', '运行中内核', f'{len(required)} 项必需配置与工程一致')
     mods = ['spidev', 'spi-rockchip', 'i2c-dev', 'usb_f_hid', 'usbip-host', 'vhci-hcd', 'w1_therm',
             'snd-soc-rockchip-i2s-tdm', 'bmp280-i2c', 'rtw88_8723ds']
+    if KERNEL == GW2:
+        mods.extend(expansion_modules())
+    mods = list(dict.fromkeys(mods))
     bad = []
     for name in mods:
         try:
@@ -429,8 +531,38 @@ def drivers():
         except subprocess.CalledProcessError:
             pass
         bad.append(name)
-    require(not bad, '模块版本异常 '+' '.join(bad))
+    require(not bad, f'模块版本异常 {len(bad)}/{len(mods)} '+' '.join(bad[:8]))
     result('PASS', '驱动抽查', f'{len(mods)} 个模块版本匹配，检查过程未主动加载模块')
+
+
+def gw2_features():
+    missing_tools = [name for name in GW2_TOOLS if not tool_path(name)]
+    missing_files = missing_firmware()
+    bad_modules = []
+    for name in GW2_FEATURE_MODULES:
+        try:
+            if command('modinfo', '-F', 'vermagic', name).split()[:1] == [KERNEL]:
+                continue
+        except subprocess.CalledProcessError:
+            pass
+        bad_modules.append(name)
+    problems = []
+    if missing_tools:
+        problems.append('缺少工具 '+' '.join(missing_tools))
+    if missing_files:
+        problems.append('缺少固件 '+' '.join(missing_files[:8]))
+    if bad_modules:
+        problems.append('关键模块或版本异常 '+' '.join(bad_modules))
+    require(not problems, '；'.join(problems))
+    result('PASS', 'GW2 工具', 'mkfs.exfat、fsck.exfat、wg 可用')
+    result('PASS', 'GW2 固件', f'{len(GW2_FIRMWARE)} 项存在（允许 .zst 压缩）')
+    result('PASS', 'GW2 关键模块', 'exfat、ntfs3、wireguard、uvcvideo 版本与运行内核一致')
+    videos = sorted(p.name for p in Path('/dev').glob('video*'))
+    if videos:
+        result('MANUAL', 'UVC 摄像头', '已发现视频节点，仍需插入摄像头并实际采集验证')
+    else:
+        result('SKIP', 'UVC 摄像头', '未发现视频节点，未验证摄像头输入')
+    result('MANUAL', 'GW2 外接设备', 'USB 网卡、CAN、RTC、显示与无线硬件的插拔和功能需实测')
 
 
 def headers():
@@ -569,6 +701,8 @@ def main(full):
         default_leds = check('双灯', leds, node)
         check('内核与模块', drivers)
         check('外设', headers, severity='WARN')
+        if KERNEL == GW2:
+            check('GW2 驱动功能', gw2_features)
         if full:
             check('官方归档访问或签名检查', online, severity='WARN')
             if layout_ok and boot_ok:

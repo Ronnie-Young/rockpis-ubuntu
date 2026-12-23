@@ -1,5 +1,13 @@
 # 变更记录
 
+## v26.04-rc4 · GW2 驱动扩展
+
+- 以 `6.18.70-rockpis-v13-gw2` 为工作版本，保留 `configs/gw1.config` 原件、rc3 基线和全部启动链/DTB/分区布局；`configs/gateway.config` 仅改 `LOCALVERSION`。内核脚本按 rc3 → GW1 → GW2 留档，逐行校验正向和负向片段，输出 `config.diff` 与 `config.rc3-to-gw2.diff`。
+- 新增 [GW2 增量配置](../configs/expansion.config) 与 249 个模块清单：exFAT、NTFS3、F2FS、Btrfs、FUSE、SquashFS、NFS/CIFS、MD/DM、UAS；WireGuard；USB 第二网口、蜂窝/串口、二层/路由/隧道、IPVS、CAKE/HTB/FQ-CoDel、容器前置；USB 无线/蓝牙、UVC、输入、RTC/PPS、CAN、I²C/GPIO/PWM 扩展与 SSD130X DRM。
+- 新增官方包 `exfatprogs`、`wireguard-tools`、`linux-firmware-mediatek`、`firmware-ath9k-htc`；不新增 ModemManager、btop、WireGuard 服务或自动网络/挂载配置。默认 NetworkManager 有线配置现在只匹配板载 `end0`，新增 USB 网卡不会被自动当作 WAN。
+- 新增 `rockpis-driver-test`（默认只读；`--network`、`--storage` 主动测试）、GW2 版本感知的 `rockpis-check`、`verify-drivers.sh`、`configs/firmware.map`、配置/驱动完整审计与 `docs/GW2.md`。CI 增加独立可选的 `diagnostic_kernel` 任务（不进入普通镜像），并更新 GW2 产物名与缓存前缀。
+- 通过 [GitHub Actions](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/workflows/build.yml) 构建和验证镜像。GW2 尚待实机验证，请使用备用 TF 卡，保留原系统卡。
+
 ## GW1 候选版
 
 - 在 rc3 硬件基线上加入 6.18.70-rockpis-v13-gw1、Netfilter、nftables 与策略路由校验。保留蓝写绿读、TF 布局和原设备树。

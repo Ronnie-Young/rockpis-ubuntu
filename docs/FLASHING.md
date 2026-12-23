@@ -1,6 +1,6 @@
 # 烧录和首次登录
 
-GW1 请从对应 Actions 运行下载 `rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw1.img.xz`。按[网关说明](GATEWAY.md)核对摘要和验证包，以下旧版命令中的文件名要换成实际下载的文件名。
+GW2 请从对应 Actions 运行下载 `rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz`。按[网关说明](GATEWAY.md)和 [GW2 报告](GW2.md)核对摘要和验证包，以下旧版命令中的文件名要换成实际下载的文件名。
 
 在 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 的 Assets 中选择 `.img.xz`，也可从成功的 Actions 运行中获取。无需解压。macOS 执行 `shasum -a 256 rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`，Linux 可用 `sha256sum rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`。将输出与对应发布说明或构建 Summary 中的 SHA256 逐位比对，不一致就停止。LED 程序已经装在镜像内。
 

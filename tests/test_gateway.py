@@ -22,11 +22,30 @@ def load(name):
 
 gw = load('rockpis-gateway')
 check = load('rockpis-gateway-check')
-load('rockpis-gateway-test')
+probe = load('rockpis-gateway-test')
 backup = load('extract-backup')
 
 
 class Gateway(unittest.TestCase):
+    def test_udp_original_destination_and_isolated_socket_counter(self):
+        family = probe.socket.AF_INET.to_bytes(2, probe.sys.byteorder)
+        addr = family + b'\x01\xbb' + probe.socket.inet_aton('198.51.100.9') + bytes(8)
+        record = (probe.socket.IPPROTO_IP, probe.ORIGDST, addr)
+        self.assertEqual(probe.udp_destination([record]), ('198.51.100.9', 443))
+        self.assertIsNone(probe.udp_destination([(0, probe.ORIGDST, addr[:7])]))
+        self.assertIsNone(probe.udp_destination([(0, 999, addr)]))
+        self.assertIn('ip daddr 198.51.100.20 udp dport 52346 socket transparent 1 counter',
+                      probe.PROBE)
+
+    def test_gateway_runtime_contract(self):
+        fragment = (ROOT / 'configs/gateway.config').read_text()
+        required = (ROOT / 'configs/gateway.required').read_text()
+        flags = check.required_config(fragment + '\n' + required)
+        for line in ('CONFIG_NFT_TPROXY=m', 'CONFIG_NFT_SOCKET=m', 'CONFIG_NFT_REDIR=m',
+                     'CONFIG_NF_SOCKET_IPV4=m', 'CONFIG_NF_TPROXY_IPV6=m',
+                     'CONFIG_LOCALVERSION="-rockpis-v13-gw2"'):
+            self.assertIn(line, flags)
+
     def test_private_restore(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):
             root = Path(tmp)
@@ -59,6 +78,8 @@ class Gateway(unittest.TestCase):
         lan, router = gw.network('10.4.0.2/24', '10.4.0.1')
         self.assertEqual(gw.manual(lan, router)[3], '10.4.0.2/24')
         self.assertIn('uuid=' + gw.PROFILE, (ROOT / 'rootfs/ethernet.nmconnection').read_text())
+        # A USB Ethernet driver must never inherit the onboard DHCP profile.
+        self.assertIn('interface-name=end0', (ROOT / 'rootfs/ethernet.nmconnection').read_text())
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'lan'
             gw.save(path, lan, router)

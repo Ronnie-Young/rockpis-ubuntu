@@ -7,9 +7,11 @@ r=work/root
 v=$(cat "$k/release")
 fs=work/root.ext4
 out=output/reports
-[[ $v == 6.18.70-rockpis-v13-gw1 ]]
-cp "$k"/{config.rc3,config.diff,baseline.txt,gateway.required} "$out/"
-cp configs/gateway.{config,modules} manifests/{patches,v2raya}.sha256 "$out/"
+[[ $v == 6.18.70-rockpis-v13-gw2 ]]
+cp "$k"/{config.rc3,config.gw1,config.gw1.rebuilt,config.diff,config.rc3-to-gw2.diff,baseline.txt,gateway.required} "$out/"
+cp "$k"/{config.semantic.diff,config.metadata.diff,gw1-config-compare.txt,gw1-config-rebuilt.*.diff} "$out/"
+cp configs/gateway.{config,modules} configs/expansion.{config,required,modules} configs/firmware.map \
+    manifests/{patches,v2raya}.sha256 "$out/"
 cp docs/GATEWAY.md scripts/check-rockpis.py gateway/{rockpis-gateway,rockpis-gateway-check,rockpis-gateway-test,guard.nft} "$out/"
 cp tests/gateway-https.sh "$out/"
 while read -r _ patch; do cp "$k/patches/$patch" "$out/"; done < manifests/patches.sha256
@@ -18,7 +20,13 @@ cp gateway/extract-backup "$out/"
 cp "$k/rk3308-rock-pi-s.dtb" "$out/"
 sha256sum "$k/Image" "$k/rk3308-rock-pi-s.dtb" work/initrd.img > "$out/gateway-boot.sha256"
 (cd cache && sha256sum -c ../manifests/v2raya.sha256)
-while read -r flag; do grep -Fxq "$flag" "$k/config"; done < "$k/gateway.required"
+while read -r flag; do
+    case "$flag" in CONFIG_*) ;; *) flag="CONFIG_$flag" ;; esac
+    grep -Fxq "$flag" "$k/config"
+done < "$k/gateway.required"
+manifest="$r/usr/lib/rockpis/gateway/gateway.required"
+{ grep '^CONFIG_' configs/gateway.config; sed 's/^/CONFIG_/' configs/gateway.required; } | cmp - "$manifest"
+cp "$manifest" "$out/gateway.runtime.required"
 files_match() {
     local f=$1
     test -s "$r/$f"

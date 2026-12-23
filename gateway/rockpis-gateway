@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Opt-in ROCK Pi S single-port gateway. Run on the board only."""
+"""Opt-in ROCK Pi S GW2 single-port gateway. Run on the board only."""
 import argparse
 import fcntl
 import ipaddress
@@ -225,8 +225,8 @@ def main():
     for action in ('confirm', 'rollback', 'activate', 'deactivate', 'preflight', 'expire', 'apply-trial'):
         sub.add_parser(action)
     args = parser.parse_args()
-    require(os.geteuid() == 0 and os.uname().release == '6.18.70-rockpis-v13-gw1',
-            '需要在 GW1 板端使用 sudo 执行')
+    require(os.geteuid() == 0 and os.uname().release == '6.18.70-rockpis-v13-gw2',
+            '需要在 GW2 板端使用 sudo 执行')
     os.umask(0o077)
     if args.action == 'preflight':
         current(*read(LAN))

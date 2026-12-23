@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""ROCK Pi S GW1. No network probes, file writes, rule changes or service restarts."""
+"""ROCK Pi S GW2. No network probes, file writes, rule changes or service restarts."""
 import argparse
 import gzip
 import ipaddress
@@ -12,7 +12,7 @@ import sys
 
 BASE = Path('/usr/lib/rockpis/gateway')
 LAN = Path('/etc/rockpis-gateway/lan')
-KERNEL = '6.18.70-rockpis-v13-gw1'
+KERNEL = '6.18.70-rockpis-v13-gw2'
 ERRORS = []
 
 
@@ -20,6 +20,19 @@ def check(value, label):
     print('[PASS]' if value else '[FAIL]', label)
     if not value:
         ERRORS.append(label)
+
+
+def required_config(text):
+    required = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if '=' not in line:
+            raise ValueError('invalid gateway.required entry')
+        # The installed manifest includes the gateway fragment and prerequisites.
+        required.append(line if line.startswith('CONFIG_') else 'CONFIG_' + line)
+    return required
 
 
 def run(*args, optional=False):
@@ -44,10 +57,12 @@ def paths(rules, routes):
 
 
 def base():
-    check(os.uname().release == KERNEL, 'GW1 ' + os.uname().release)
+    check(os.uname().release == KERNEL, 'GW2 ' + os.uname().release)
     with gzip.open('/proc/config.gz', 'rt') as f:
-        missing = set((BASE / 'gateway.required').read_text().splitlines()) - set(f.read().splitlines())
-    check(not missing, '内核配置 ' + ' '.join(sorted(missing)))
+        flags = set(f.read().splitlines())
+    required = required_config((BASE / 'gateway.required').read_text())
+    missing = [line for line in required if line not in flags]
+    check(not missing, '内核配置 ' + ' '.join(missing))
     bad = []
     for name in (BASE / 'gateway.modules').read_text().splitlines():
         if (run('modinfo', '-F', 'vermagic', name, optional=True).split()[:1] != [KERNEL]

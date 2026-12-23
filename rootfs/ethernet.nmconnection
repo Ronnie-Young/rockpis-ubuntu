@@ -2,6 +2,7 @@
 id=Ethernet
 uuid=a0721f12-a657-4af0-8854-e09f339cc349
 type=ethernet
+interface-name=end0
 autoconnect=true
 autoconnect-retries=0
 stable-id=rockpis-${DEVICE}

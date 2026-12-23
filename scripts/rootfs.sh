@@ -39,7 +39,13 @@ cp -r rootfs/. "$depot/"
 cp "$led_pkg" "$depot/"
 cp "cache/$deb" "$depot/"
 cp -r gateway "$depot/"
-cp scripts/check-rockpis.py configs/gateway.modules output/kernel/gateway.required "$depot/"
+cp scripts/check-rockpis.py configs/gateway.modules "$depot/"
+# Keep the full GW1 runtime contract, including nft expressions and the ABI.
+{
+    grep '^CONFIG_' output/kernel/gateway.config
+    sed 's/^/CONFIG_/' output/kernel/gateway.required
+} > "$depot/gateway.required"
+cp scripts/rockpis-driver-test configs/expansion.required configs/expansion.modules "$depot/"
 cp tests/gateway-https.sh "$depot/"
 touch "$depot/target"
 sed -i "s/@ROOT_PART@/$ROOT_PART/g;s/@ROOT_UUID@/$ROOT_UUID/g;s/@BOOT_PART@/$BOOT_PART/g" "$depot/grow"
@@ -83,12 +89,20 @@ target() {
     env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 \
         SYSTEMD_OFFLINE=1 chroot "$r" "$@"
 }
+# These two UART Bluetooth files are not in the snapshot firmware package.
+# Install them before configure so its firmware assertions cover the final set.
+for name in rtl8723ds_fw.bin rtl8723ds_config.bin; do
+    install -Dm644 "$fw_cache/rtl_bt/$name" "$r/usr/lib/firmware/rtl_bt/$name"
+done
+install -Dm644 "$fw_cache/LICENSES/LICENCE.rtlwifi-firmware.txt" \
+    "$r/usr/share/doc/rockpis-rtl8723ds/LICENCE.rtlwifi-firmware.txt"
 target /bin/bash /tmp/rockpis-build/configure
 target systemd-analyze verify --man=no rockpis-gateway.service rockpis-dns.service v2raya.service
 target /usr/sbin/rockpis-gateway --help
 target /usr/sbin/rockpis-gateway-check --help
 target /usr/sbin/rockpis-check --help
 target /usr/sbin/rockpis-gateway-test --help
+target /usr/sbin/rockpis-driver-test --help
 # Disposable host-kernel probe. The runner may lack netfilter modules. Never
 # report this as a target test, and do not ignore syntax errors in the guard.
 probe=output/reports/runner-netns.txt
@@ -97,7 +111,7 @@ if unshare --net chroot "$r" /usr/sbin/rockpis-gateway-test --builder >"$probe" 
 elif grep -Eqi 'syntax error|unexpected |conflicting protocols|datatype mismatch|No symbol type information' "$probe"; then
     cat "$probe"; exit 1
 else
-    echo 'UNVERIFIED runner probe failed. Retest with sudo rockpis-gateway-test on GW1.' >>"$probe"
+    echo 'UNVERIFIED runner probe failed. Retest with sudo rockpis-gateway-test on GW2.' >>"$probe"
 fi
 cat "$probe"
 # Run version probes in a private network namespace without touching the board or runner rules.
@@ -108,14 +122,15 @@ grep -Eq '^V2RAYA_CORE v?2[.]5[.]18( |$)' output/reports/v2raya-version.txt
 grep -v '^V2RAYA_CORE ' output/reports/v2raya-version.txt | grep -E '(^|[^[:digit:]])2[.]5[.]18([^[:digit:]]|$)'
 # Check the actual target option parser without giving it a physical device.
 target lsblk -nr -o TYPE --version
-for name in rtl8723ds_fw.bin rtl8723ds_config.bin; do
-    install -Dm644 "$fw_cache/rtl_bt/$name" "$r/usr/lib/firmware/rtl_bt/$name"
-done
-install -Dm644 "$fw_cache/LICENSES/LICENCE.rtlwifi-firmware.txt" \
-    "$r/usr/share/doc/rockpis-rtl8723ds/LICENCE.rtlwifi-firmware.txt"
 scripts/hardware.sh
 target systemctl enable rockpis-gadget.service rockpis-spi.service
 target systemctl list-unit-files --state=enabled > "$depot/enabled.txt"
+if grep -Eq '^(wg-quick(@[^[:space:]]+)?|wireguard|ModemManager)[.]service[[:space:]]|^wg-quick[.]target[[:space:]]' "$depot/enabled.txt"; then
+    echo 'Unexpected enabled WireGuard or modem unit' >&2
+    exit 1
+fi
+[[ -d $r/etc/wireguard && ! -L $r/etc/wireguard ]]
+[[ -z $(find "$r/etc/wireguard" -mindepth 1 -print -quit) ]]
 target usbip version
 target usbipd --version
 target python3 -B -c 'import gpiod, spidev, smbus'
@@ -125,6 +140,12 @@ for cmd in gpioinfo gpioget gpioset i2cdetect spi-config spi-pipe sensors iio_in
     # shellcheck disable=SC2016
     target /bin/sh -c 'command -v "$1"' sh "$cmd"
 done
+for cmd in mkfs.exfat fsck.exfat wg; do
+    # $1 is a positional parameter inside the target chroot.
+    # shellcheck disable=SC2016
+    target /bin/sh -c 'command -v "$1"' sh "$cmd"
+done
+target wg --version
 # Only use a canonical name returned by the installed monitor in the image.
 mode=$(target /usr/lib/rockpis-leds/monitor resolve "${LED_MODE:-io}")
 [[ $mode == "${LED_MODE:-io}" ]]
@@ -132,7 +153,7 @@ sed -i "s/^MODE=.*/MODE=$mode/" "$r/etc/default/rockpis-leds"
 target /usr/sbin/set-leds modes
 [[ $(target /usr/sbin/set-leds mode) == "$mode" ]]
 [[ $(target /usr/local/sbin/rockpis-leds mode) == "$mode" ]]
-cp "$depot"/{apt-policy.txt,packages.tsv,sshd-effective.txt,enabled.txt} output/reports/
+cp "$depot"/{apt-policy.txt,packages.tsv,gw2-packages.tsv,sshd-effective.txt,enabled.txt,driver-test-help.txt} output/reports/
 release=$(cat output/kernel/release)
 cp -a output/kernel/modules/lib/modules "$r/usr/lib/"
 mkdir -p "$r/etc/initramfs-tools/conf.d"

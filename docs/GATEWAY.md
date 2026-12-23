@@ -1,8 +1,8 @@
-# ROCK Pi S V1.3 单网口 IPv4 网关 GW1
+# ROCK Pi S V1.3 单网口 IPv4 网关 GW2
 
 ## 先读这里
 
-硬件基线是早期 RK3308、约 485 MiB 可见内存的 V1.3。rc3（8c0e69b）有实机启动记录，开发起点 748e91c 修正了板端验收。GW1 使用 Ubuntu Base 26.04.1 ARM64 和 6.18.70-rockpis-v13-gw1。内核、模块和 initramfs 必须成套使用。GW1 冷启动、代理出站和负载下的内存表现仍待实机确认。
+硬件基线是早期 RK3308、约 485 MiB 可见内存的 V1.3。rc3（8c0e69b）有实机启动记录，开发起点 748e91c 修正了板端验收。GW2 使用 Ubuntu Base 26.04.1 ARM64 和 6.18.70-rockpis-v13-gw2。内核、模块和 initramfs 必须成套使用。GW2 冷启动、代理出站和负载下的内存表现仍待实机确认。
 
 使用备用 TF 卡。原卡保持离线、原样可启动。不要把同一 UUID 的两个副本接到同一系统。镜像保持原厂三段引导、原 GPT 和 FAT 布局、DTS、板级补丁、网络驱动、NetworkManager、SSH 首次改密、zram 和蓝写绿读。初始 DHCP，配置目录为空，网关、v2rayA 和备用 DNS 均未启用。先在隔离可信网络使用 `rock / rock` 完成强制改密，勿将管理端口映射到公网。
 
@@ -10,8 +10,8 @@
 
 在含本文件的提交上手动运行 `.github/workflows/build.yml`，选择 `kernel_only=false`、`sdnand=false`、`led_mode=io`，发布标签留空。Linux 构建机可使用 `sudo env LED_MODE=io SDNAND=0 ./build.sh all`，x86_64 主机需支持带 F 标志的 ARM64 binfmt。开发板与下载镜像的电脑都不承担编译。
 
-- 只将 `rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw1.img.xz` 交给 balenaEtcher。SHA256 见成功运行摘要以及 `gateway-gw1-verification` 中的同名 `.sha256`。把两个文件放到同目录，用 `sha256sum -c rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw1.img.xz.sha256` 核验。
-- 验证包内 `source-commit.txt` 给出源码版本。`baseline.txt` 区分 rc3 缓存原件与同工具链重建的基线。`config.rc3`、`config`、`config.diff` 分别为旧配置、最终配置、逐行差异。另有三份补丁、DTB、`modules.sha256`、`dependencies.txt`、`vermagic.txt`、`packages.tsv`、`v2raya-version.txt`、`v2raya-files.sha256`、`gateway-tests.txt`、`runner-netns.txt` 及脚本。GitHub 日志保留详细编译与装配过程。报告里的主机探测如果标记 UNVERIFIED，请看详细错误并以板端测试为准。
+- 只将 `rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz` 交给 balenaEtcher。SHA256 见成功运行摘要以及 `gateway-gw2-verification` 中的同名 `.sha256`。把两个文件放到同目录，用 `sha256sum -c rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz.sha256` 核验。
+- 验证包内 `source-commit.txt` 标记源码版本。`baseline.txt` 记录同工具链重建 rc3 和 GW1 的步骤。`config.rc3` 是重建的 rc3 配置，`config.gw1` 是 GW1 原件，`config.gw1.rebuilt` 是重建结果。`gw1-config-compare.txt` 记录基线比较。`config`、`config.diff`、`config.rc3-to-gw2.diff` 分别保存 GW2 配置及其相对 GW1、rc3 的差异。`gateway.runtime.required` 对应板端完整检查清单。另附补丁、DTB、模块与软件包记录、网关和驱动验证报告。`runner-netns.txt` 仅记录 CI 宿主内核探测，板上仍需复测。
 - 采用 [Linux 6.18.70 Netfilter Kconfig](https://github.com/gregkh/linux/blob/v6.18.70/net/netfilter/Kconfig)。在基线 olddefconfig 后合并 `configs/gateway.config`，再次 olddefconfig，逐项断言片段、`gateway.required` 和原 96 项板级要求。NF_TABLES_INET 选择 IPv4/6 表，NFT_SOCKET 与 NFT_TPROXY 选择两族内核实现，NFT_REDIR 选择 NF_NAT_REDIRECT。FIB、CT mark、socket、NAT、拒绝、限速、conntrack netlink、xt 兼容模块与 TUN 按需加载。核验 depmod、nft 自动加载别名、模块依赖和 ext4 文件。根盘启动无需这些模块，保留原精简 initramfs。
 - [2.5.18 发行包](https://github.com/v2rayA/v2rayA/releases/tag/v2.5.18) 的安装包与校验文本都固定在 `manifests/v2raya.sha256`。安装包内有 v2raya、v2raya_core 及 geoip/geosite 数据。启动前核对 `v2raya --version`、`v2raya_core version`，两者均应为 2.5.18。未安装桌面、Docker、btop 或私人节点。后续升级需重新核对启动参数、规则、数据和回滚条件。
 
@@ -31,7 +31,7 @@ timedatectl
 free -m
 ```
 
-确认双灯模式 io、四核、GPT 扩容、SSH 和正常 NTP。若初次同步尚未完成需等待，时间错误会导致 TLS 失败。网络测试应打印 TCP/UDP TPROXY、TCP/UDP port 53 REDIRECT 四项 PASS，验证的是报文和端口机制，后面还需测试真实 DNS 应答。
+确认双灯模式 io、四核、GPT 扩容、SSH 和 NTP。时间错误可能导致 TLS 失败。网络测试应打印 TCP、UDP 各自的 TPROXY 和端口 53 REDIRECT 结果，以及独立的 `PASS socket match counter`。测试使用固定探测载荷，真实 DNS 解析需要另验。
 
 ### 2. 保留主路由 DHCP，只改开发板
 

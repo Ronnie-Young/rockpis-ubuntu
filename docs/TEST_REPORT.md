@@ -85,3 +85,29 @@
 - [ ] 19. top 观察空闲消耗与 LED 服务唤醒，无持续日志写入。
 - [ ] 20. 至少 24 小时记录 MemAvailable、zram、关键进程 RSS、温度和重连稳定性。
 - [ ] 21. 先审核 apt-get -s upgrade，实际升级前后只读比较三段引导哈希，冷启复测。
+
+## GW2（源码复核记录，实机待测）
+
+修订后的静态复核结果见 [GW2 报告第 6 节](GW2.md#6-实际执行的检查与未执行项)。修订后各项测试结果请查看对应提交的 [Actions 日志](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/workflows/build.yml) 和 `gateway-gw2-verification` 验证包。
+
+### DeepSeek 原交付记录（修订前，2026-12-23）
+
+- `python3 -B tests/test_board_check.py`：20 tests OK；`tests/test_driver_test.py`：22 tests OK；`tests/test_gateway.py`：OK；`tests/test_gw2_manifest.py`：9 tests OK；`tests/test_config_audit.py`：9 tests OK。
+- `python3 -B scripts/audit-modules.py`：776 行模块审计、104 行软件包审计均闭合，必填项无空值。
+- `bash -n`、`shellcheck -x`、`actionlint .github/workflows/build.yml`、`git diff --check`、`python3 -B -m py_compile` 全部通过（仅静态/语法）。
+- 本机用 Linux 6.18.70 Kconfig 静态评估：`configs/expansion.config` 的 187 个正向项和 13 个负向项与最终语义配置一致；最终 `CONFIG_*` 1840 个、`=m` 411、`=y` 1332；GW1 的 y/m 没有降级；诊断覆盖层的结果含 ftrace/debugfs 且无 BTF/PSTORE。该评估不是 CI 的 GCC 13.3 `make olddefconfig`，不能替代内核编译。
+- `config-audit.py compare` 把编译器/工具链元数据与语义符号分开；本机 Clang 环境与固定 GW1 GCC 基线的元数据差异预期保留，CI 必须在同一 GCC/binutils 基线上通过。
+
+### 原始交付时尚未执行的项目
+
+- 没有运行 `scripts/kernel.sh`、`scripts/kernel-diag.sh`、`build.sh all`、GitHub Actions，或生成 `Image`、DTB、`.ko`、`.img.xz`；没有新的提交/构建链接/成品 SHA256。
+- 没有运行目标板的 `rockpis-driver-test --network`、`--storage`、`--all`；没有实测 WireGuard、exFAT loop、VLAN/bridge/CAKE、vcan/CAN、USB 网卡/串口/摄像头、GNSS/PPS/RTC、I²C/SPI/PWM 扩展或 OLED。
+- 没有运行依赖装配品的 `tests/hardware.py`、`tests/personalize.py`、`tests/grow.sh`、`tests/led-modes.sh`、`tests/gateway-https.sh`；这些在成功构建后的 `scripts/verify.sh` 或对应板端流程中执行。
+- 没有重新做 rc3 已记录的实机验收：四核、约 485 MiB、zram、TF 扩容、LED 读写/空闲灭灯、SSH 改密、DHCP/DNS、无线连接、冷启 3 次、重启 5 次、24 小时稳定性。
+
+### 构建后必须补做
+
+1. 核对本次完整 TF 构建的 kernel、image 和镜像验证结果，记录提交 SHA、构建链接、XZ 大小、SHA256 和 `xz -t` 结果。发布时核对同一构建的附件摘要。
+2. 备用 TF 烧录完整镜像，完成首次改密、DHCP/SSH、四核/内存/温度、扩容/自启、LED 蓝写绿读和空闲灭灯，再执行 `sudo rockpis-check`、`sudo rockpis-gateway-check --expect stopped`、`sudo rockpis-gateway-test`。
+3. 按外设实际存在情况运行 `sudo rockpis-driver-test --network`、`--storage`，并逐个验证 USB 网卡、UVC、USB 串口、USB WiFi/蓝牙、CAN、I²C/GPIO/PWM 扩展、OLED、GNSS/PPS/RTC；无硬件项目保持 SKIP/MANUAL。
+4. 在隔离客户端验证网关 DNS、TCP/UDP、停用保护、重复启动、网线重连、备用 DNS 和还原配置；最后完成冷启 3 次、重启 5 次、24 小时内存/温度/日志记录。

@@ -1,0 +1,82 @@
+# ROCK Pi S V1.3 GW2 firmware map (Linux 6.18.70-rockpis-v13-gw2, Ubuntu 26.04.1 arm64)
+#
+# Evidence: kernel 6.18.70 MODULE_FIRMWARE / request_firmware strings in the
+# pinned driver sources, the Ubuntu resolute file lists for the pinned
+# packages, and the package contents recorded by the driver audit. No radio
+# hardware or hotplug was tested here.
+#
+# The pinned Ubuntu snapshot supplies linux-firmware-realtek (already present
+# in GW1), linux-firmware-mediatek (new in GW2) and firmware-ath9k-htc (new in
+# GW2). linux-firmware-misc, -broadcom and -intel are deliberately NOT added.
+#
+# Tab-separated columns:
+#   driver    driver or subsystem in 6.18.70
+#   config    CONFIG_ symbol expected as =y or =m
+#   firmware  paths relative to /usr/lib/firmware, space-separated; '-' = none
+#   package   Ubuntu package, 'artifact:' for manifests/rootfs.sh, 'n/a',
+#             or 'NOT-INSTALLED:pkg' for deliberately absent firmware
+#   need      required | optional | none | unknown
+#   note      verified boundary or open question
+#
+# 'required': the driver needs the named file for the matching device.
+# 'optional': enhancement or device-variant specific; basic operation may work
+#             without it. Both required and optional files are installed.
+# 'none':     no firmware request found in the 6.18.70 driver source.
+# 'unknown':  not verified; no support claim is made.
+#
+# The 6.18.70 kernel has CONFIG_FW_LOADER_COMPRESS_ZSTD=y, so a raw NAME or
+# NAME.zst both satisfy a request for NAME.
+#
+# driver	config	firmware	package	need	note
+r8152	USB_RTL8152	rtl_nic/rtl8153a-2.fw rtl_nic/rtl8153a-3.fw rtl_nic/rtl8153a-4.fw rtl_nic/rtl8153b-2.fw rtl_nic/rtl8153c-1.fw rtl_nic/rtl8156a-2.fw rtl_nic/rtl8156b-2.fw	linux-firmware-realtek	optional	7 MODULE_FIRMWARE names in r8152.c; package ships .zst; basic interface may work without firmware, a matching chip variant may use its file; no hardware test
+rtl8xxxu	RTL8XXXU	rtlwifi/rtl8723aufw_A.bin rtlwifi/rtl8723aufw_B.bin rtlwifi/rtl8723aufw_B_NoBT.bin rtlwifi/rtl8188eufw.bin rtlwifi/rtl8192cufw_A.bin rtlwifi/rtl8192cufw_B.bin rtlwifi/rtl8192cufw_TMSC.bin rtlwifi/rtl8192eu_nic.bin rtlwifi/rtl8723bu_nic.bin rtlwifi/rtl8188fufw.bin rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin rtlwifi/rtl8192fufw.bin	linux-firmware-realtek	required	13 files declared by rtl8xxxu/core.c MODULE_FIRMWARE; package ships .zst; per supported device; RTL8XXXU_UNTESTED stays off
+rtl8xxxu (rtl8723bu BT)	RTL8XXXU	rtlwifi/rtl8723bu_bt.bin	linux-firmware-realtek	unknown	MODULE_FIRMWARE declares this name but the pinned realtek package and the GW1 firmware list do not ship it; no claim
+rtl8192cu	RTL8192CU	rtlwifi/rtl8192cufw.bin rtlwifi/rtl8192cufw_A.bin rtlwifi/rtl8192cufw_B.bin rtlwifi/rtl8192cufw_TMSC.bin	linux-firmware-realtek	required	rtlwifi/rtl8192cu/sw.c MODULE_FIRMWARE; shares paths with rtl8xxxu; package ships .zst
+rtw88_8723ds	RTW88_8723DS	rtw88/rtw8723d_fw.bin	linux-firmware-realtek	required	onboard SDIO RTL8723DS; GW1 already shipped this .zst and used the rtw88 path
+rt2800usb	RT2800USB	rt2870.bin	linux-firmware-mediatek	required	rt2800usb.c FIRMWARE_RT2870; package also ships rt3070.bin, rt3071.bin, rt2860.bin and rt3290.bin, but rt3290 belongs to rt2800pci, which is not enabled
+mt7601u	MT7601U	mt7601u.bin	linux-firmware-mediatek	required	6.18.70 requests mt7601u.bin at the firmware root. The packaged mt7601u.bin.zst symlink points to mediatek/mt7601u.bin.zst.
+ath9k_htc	ATH9K_HTC	ath9k_htc/htc_7010-1.4.0.fw ath9k_htc/htc_9271-1.4.0.fw	firmware-ath9k-htc	required	hif_usb.h requests these exact 1.4.0 names; AR7010 uses htc_7010 and AR9271 uses htc_9271; uncompressed files
+btusb (RTL)	BT_HCIBTUSB_RTL	rtl_bt/rtl8723b_fw.bin rtl_bt/rtl8723d_fw.bin rtl_bt/rtl8761bu_fw.bin rtl_bt/rtl8761bu_config.bin rtl_bt/rtl8822b_fw.bin rtl_bt/rtl8822cs_fw.bin	linux-firmware-realtek	optional	examples per RTL USB adapter, loaded on demand from rtl_bt; not every ID-to-file pairing verified; no boot-time autoload
+btusb (Broadcom)	BT_BCM	-	NOT-INSTALLED:linux-firmware-broadcom	unknown	Broadcom Bluetooth firmware is not installed; no Broadcom support claimed; package not added
+btusb (Intel)	BT_INTEL	-	NOT-INSTALLED:linux-firmware-intel	unknown	Intel Bluetooth firmware is not installed; no Intel support claimed; package not added
+hci_uart (onboard RTL8723DS)	BT_HCIUART_RTL	rtl_bt/rtl8723ds_fw.bin rtl_bt/rtl8723ds_config.bin	artifact:manifests/rtl8723ds.sha256	required	UART4 H5 path uses btrtl; files come from the pinned linux-firmware commit because the snapshot package lacks the ds variant; installed and hashed by scripts/rootfs.sh
+usbnet	USB_USBNET	-	n/a	none	no MODULE_FIRMWARE or firmware request in 6.18.70 usbnet
+asix	USB_NET_AX8817X	-	n/a	none	no MODULE_FIRMWARE or firmware request in asix_devices.c / asix_common.c
+ax88179_178a	USB_NET_AX88179_178A	-	n/a	none	no MODULE_FIRMWARE or firmware request in ax88179_178a.c
+cdc_ether	USB_NET_CDCETHER	-	n/a	none	no firmware request in cdc_ether.c
+cdc_ncm	USB_NET_CDC_NCM	-	n/a	none	no firmware request in cdc_ncm.c
+cdc_eem	USB_NET_CDC_EEM	-	n/a	none	no firmware request in cdc_eem.c
+rndis_host	USB_NET_RNDIS_HOST	-	n/a	none	no firmware request in rndis_host.c
+lan78xx	USB_LAN78XX	-	n/a	none	no firmware request in lan78xx.c
+smsc75xx	USB_NET_SMSC75XX	-	n/a	none	no firmware request in smsc75xx.c
+smsc95xx	USB_NET_SMSC95XX	-	n/a	none	no firmware request in smsc95xx.c
+dm9601	USB_NET_DM9601	-	n/a	none	no firmware request in dm9601.c
+sr9700	USB_NET_SR9700	-	n/a	none	no firmware request in sr9700.c
+sr9800	USB_NET_SR9800	-	n/a	none	no firmware request in sr9800.c
+cdc_mbim	USB_NET_CDC_MBIM	-	n/a	none	no firmware request in cdc_mbim.c
+qmi_wwan	USB_NET_QMI_WWAN	-	n/a	none	no firmware request in qmi_wwan.c
+huawei_cdc_ncm	USB_NET_HUAWEI_CDC_NCM	-	n/a	none	no firmware request in huawei_cdc_ncm.c
+cdc_wdm	USB_WDM	-	n/a	none	no firmware request in cdc-wdm.c
+option	USB_SERIAL_OPTION	-	n/a	none	no firmware request in option.c
+qcserial	USB_SERIAL_QUALCOMM	-	n/a	none	no firmware request in qcserial.c
+sierra	USB_SERIAL_SIERRAWIRELESS	-	n/a	none	no firmware request in sierra.c
+usb_serial_simple	USB_SERIAL_SIMPLE	-	n/a	none	no firmware request in usb-serial-simple.c
+exfat	EXFAT_FS	-	n/a	none	in-kernel filesystem, no firmware
+ntfs3	NTFS3_FS	-	n/a	none	in-kernel filesystem, no firmware
+f2fs	F2FS_FS	-	n/a	none	in-kernel filesystem, no firmware
+btrfs	BTRFS_FS	-	n/a	none	in-kernel filesystem, no firmware
+squashfs	SQUASHFS	-	n/a	none	in-kernel filesystem, no firmware
+fuse	FUSE_FS	-	n/a	none	no firmware
+nfs	NFS_FS	-	n/a	none	client filesystem, no firmware
+cifs	CIFS	-	n/a	none	client filesystem, no firmware
+wireguard	WIREGUARD	-	n/a	none	in-tree tunnel driver, no firmware
+usb_storage	USB_STORAGE	-	n/a	none	no firmware request in drivers/usb/storage
+uas	USB_UAS	-	n/a	none	no firmware request in uas.c
+uvcvideo	USB_VIDEO_CLASS	-	n/a	none	no firmware request in uvc_driver.c
+gs_usb	CAN_GS_USB	-	n/a	none	no firmware request in gs_usb.c
+i2c-mux-pca954x	I2C_MUX_PCA954x	-	n/a	none	no firmware request
+gpio-pca953x	GPIO_PCA953X	-	n/a	none	no firmware request
+gpio-pcf857x	GPIO_PCF857X	-	n/a	none	no firmware request
+pwm-pca9685	PWM_PCA9685	-	n/a	none	no firmware request
+at24	EEPROM_AT24	-	n/a	none	no firmware request
+ssd130x	DRM_SSD130X	-	n/a	none	panel init only, no firmware request

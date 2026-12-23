@@ -1,8 +1,8 @@
 # 网络与升级
 
-下文说明出厂设置。GW1 需手动[试配单口网关并核对回退](GATEWAY.md)。不要叠加 Netplan 静态地址或第二条有线连接。
+下文说明出厂设置。GW2 需手动[试配单口网关并核对回退](GATEWAY.md)。不要叠加 Netplan 静态地址或第二条有线连接。
 
-NetworkManager 使用 keyfile 配置，Netplan 指定 NetworkManager，systemd-networkd 与它的 socket 被屏蔽。以太网配置匹配有线设备，不依赖 eth0 名称。IPv4 使用 DHCP 并无限重试，IPv6 自动，systemd-resolved 负责 DNS。每个系统首次启动独立生成的 NetworkManager 身份和接口名共同决定 stable MAC。它可能与旧卡的 MAC 不同。首次开机后克隆会复制身份，请用干净镜像分别初始化。
+NetworkManager 使用 keyfile 配置，Netplan 指定 NetworkManager，systemd-networkd 与它的 socket 被屏蔽。默认以太网配置只匹配板载 `end0`；`no-auto-default=*` 禁止 NetworkManager 为新增 USB 网卡自动生成有线连接，避免其被自动当作第二个 WAN。新增网卡如需使用，必须由用户显式创建并启用连接。IPv4 使用 DHCP 并无限重试，IPv6 自动，systemd-resolved 负责 DNS。每个系统首次启动独立生成的 NetworkManager 身份和接口名共同决定 stable MAC。它可能与旧卡的 MAC 不同。首次开机后克隆会复制身份，请用干净镜像分别初始化。
 
 ```bash
 nmcli device status

@@ -1,6 +1,6 @@
 # 构建与复现
 
-GW1 的复现参数、配置合并、检查项与产物见[网关说明](GATEWAY.md)。以本次运行记录的提交为准。x86_64 内核任务先运行离线回归测试，再重建或恢复同一输入的内核。ARM64 镜像任务安装网关依赖，执行包版本、独立网络空间探测、模块、引导和文件系统检查。宿主机探测结论与目标板验收分开记录。
+GW2 的复现参数、配置合并、检查项与产物见 [GW2 报告](GW2.md)；网关启用与回滚见[网关说明](GATEWAY.md)。以本次运行记录的提交为准。x86_64 内核任务先运行离线回归测试，再重建或恢复同一输入的内核。ARM64 镜像任务安装网关与驱动依赖，执行包版本、独立网络空间探测、模块、引导、驱动和文件系统检查。宿主机探测结论与目标板验收分开记录。
 
 推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。内核和镜像任务只申请 contents 读取权限，checkout 不保留凭据。两个构建任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
 
@@ -12,6 +12,8 @@ GW1 的复现参数、配置合并、检查项与产物见[网关说明](GATEWAY
 
 完整构建时，`led_mode` 下拉框决定开机后服务采用的[预设](LED_CONTROL.md)，默认 `io`。更改 LED 不需要重编内核。x86_64 任务通过 [Actions 缓存](https://github.com/actions/cache/blob/main/restore/README.md)交给 ARM64 任务同一份 kernel.tar。ARM64 先比对本次上游任务计算的整包 SHA256，再核对输入哈希和包内清单。缓存不可用或摘要不符时停止装配，可以手动重跑完整工作流。
 
+`diagnostic_kernel` 默认不勾选；勾选后会额外运行独立的 `kernel-diag` 任务，只产出 `linux-arm64-gw2-diag` 诊断内核（ftrace/debugfs，不进入镜像，也不是 `image`/`release` 的依赖）。普通镜像只使用 `configs/expansion.config`，不包含诊断覆盖层。
+
 Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 的证书集合，通过 [APT 的 CAInfo](https://manpages.ubuntu.com/manpages/resolute/man1/apt-transport-https.1.html) 显式指定，保留 TLS 主机、证书和归档签名校验。装好后清除临时文件并用目标软件包刷新信任库。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。两个任务均成功后下载成品。失败时先看第一个失败步骤，装配阶段失败还会尽量保留 reports 供排查。
 
 ## 外设与工具
@@ -20,9 +22,13 @@ Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 
 
 三份 RK3308 补丁随 `kernel.tar` 放在 `kernel/patches/`。交叉编译后、ARM64 解包后以及生成验证包时分别按 `manifests/patches.sha256` 核对。ARM64 打包机无需访问编译机的下载缓存。
 
-内核任务检查 [必需配置](../configs/required)，用 `DTC_FLAGS=-@` 保留设备树符号，将同一校验过的 Linux 源码中的 tools/usb/usbip 交给 ARM64 任务。[装配脚本](../scripts/hardware.sh) 用运行器的 autotools、libtool 和 libudev-dev 编译 usbip 和 usbipd，目标系统保留运行库。GPIO、I²C、SPI、IIO、ALSA、传感器和设备树工具由 Ubuntu 安装。软件包清单和编译工具版本在当次工作流日志中。
+内核配置按 rc3 → GW1 → GW2 留档：`configs/kernel.conf` 生成 `config.rc3`；固定 `configs/gw1.config` 保存 GW1 验证包原文，同时以只把 `LOCALVERSION` 改为 `-gw1` 的 `configs/gateway.config` 重建 `config.gw1.rebuilt` 并做语义比较；最后从 GW1 重建结果合并 `configs/gateway.config`（`-gw2`）与 `configs/expansion.config`。`config.diff` 是 GW1→GW2，`config.rc3-to-gw2.diff` 是 rc3→GW2；编译器/工具链差异单列在 `config.metadata.diff`、`gw1-config-compare.txt`。所有片段（包括负向行）、`configs/required`、`gateway.required`、`expansion.required` 都逐行检查，旧 legacy 后端和诊断选项禁止进入普通镜像。
+
+内核任务检查 [必需配置](../configs/required)、[GW2 增量](../configs/expansion.required)和 [249 个模块](../configs/expansion.modules)，用 `DTC_FLAGS=-@` 保留设备树符号，将同一校验过的 Linux 源码中的 tools/usb/usbip 交给 ARM64 任务。[装配脚本](../scripts/hardware.sh) 用运行器的 autotools、libtool 和 libudev-dev 编译 usbip 和 usbipd，目标系统保留运行库。GPIO、I²C、SPI、IIO、ALSA、传感器和设备树工具由 Ubuntu 安装。软件包清单和编译工具版本在当次工作流日志中。
 
 [生成脚本](../scripts/overlays.py) 从同一份[配置表](../hardware/profiles.py)生成 DTBO。板端用 fdtoverlay 合并成完整 DTB，以兼容旧 U-Boot，默认不合并。每次装配由 [verify.sh](../scripts/verify.sh) 从 FAT 和 ext4 回读检查，执行[外设测试](../tests/hardware.py)。修改内核选项、BSP 或引脚配置后要完整重跑。仅运行 kernel 任务不能覆盖打包和外设测试。
+
+`scripts/verify-drivers.sh` 在镜像验证阶段回读 ext4：检查最终配置、249 个新增模块的 modinfo/vermagic/depmod 依赖/ARM64 ELF、驱动 alias、固件映射、新增包架构与大小、工具可执行位，以及没有 WireGuard 私钥/配置/启用单元、没有 ModemManager 或默认 qdisc。板端只读入口 `sudo rockpis-check` 在 GW2 上还会读取 `/usr/lib/rockpis/expansion.required|modules`；主动测试 `sudo rockpis-driver-test --network|--storage` 不在构建中运行，必须由用户在目标板显式选择。详见 [GW2 报告](GW2.md)。
 
 ## 产物和发布
 
@@ -60,7 +66,7 @@ sudo ./build.sh verify
 ## 边界和输出
 
 - `output/kernel/` 包含 Image、DTB、Kconfig、System.map、内核模块、编译器信息和源输入摘要。Ubuntu 更新不会自动替换它。更新内核时同时核对 patches、required 和地址检查，重新构建整组组件。
-- `output/rockpis-leds_4.1.1_arm64.deb` 由装配过程安装到镜像内。`output/*.img` 是未压缩中间文件。单独安装包留在构建目录，GW1 的 XZ 校验文件另存一份到验证包。请勿把未通过验证的中间文件当成发布版。
+- `output/rockpis-leds_4.1.1_arm64.deb` 由装配过程安装到镜像内。`output/*.img` 是未压缩中间文件。单独安装包留在构建目录，GW2 的 XZ 校验文件另存一份到验证包。请勿把未通过验证的中间文件当成发布版。
 - `output/reports/` 记录 GPT、引导区域、文件、编译工具、用户空间包版本、固件、服务与测试证据。`output/logs/` 保存各阶段输出，Actions 页面保留任务控制台。
 - 镜像采用固定 GPT 和文件系统标识，便于配置和核验。避免在同一台机器上连接两张该镜像的副本。每台机器的 SSH 身份和 machine-id 在启动时生成。
 - Canonical 快照固定到 20261218T000000Z，目标系统随后切回官方在线仓库。更新快照时应刷新 `rootfs/configure`、重跑验证并比对 packages.tsv。运行器版本、宿主工具包、分区内时间戳与随机元数据会变化。复现目标是相同输入与流程，不承诺字节完全一致。

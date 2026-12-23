@@ -8,6 +8,7 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import uuid
@@ -19,6 +20,18 @@ LAUNCH = ROOT/'Check-ROCK-Pi-S.command'
 spec = importlib.util.spec_from_file_location('boardcheck', PROBE)
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
+
+
+def fake_makedev(major, minor):
+    return (major << 8) | minor
+
+
+def fake_major(device):
+    return device >> 8
+
+
+def fake_minor(device):
+    return device & 0xff
 
 
 def disk_fixture(sectors=4000000, shrink=0):
@@ -104,7 +117,7 @@ class BoardCheck(unittest.TestCase):
         # 393216 blocks after the mounted partition has grown to 3856763.
         node = Path('/sys/class/block/mmcblk1p2')
         sectors = 30854111
-        dev = os.makedev(179, 10)
+        dev = fake_makedev(179, 10)
         sb = bytearray(1024)
         sb[56:58] = b'\x53\xef'
         # ext4 stores the UUID in canonical byte order. Only the GPT fixture
@@ -114,7 +127,7 @@ class BoardCheck(unittest.TestCase):
         struct.pack_into('<I', sb, 24, 2)
         struct.pack_into('<I', sb, 4, 3856763)
         with patch.object(b, 'os', O_RDONLY=os.O_RDONLY, O_NOFOLLOW=os.O_NOFOLLOW,
-                          O_CLOEXEC=os.O_CLOEXEC, major=os.major, minor=os.minor) as device, \
+                          O_CLOEXEC=os.O_CLOEXEC, major=fake_major, minor=fake_minor) as device, \
              patch.object(b, 'read', return_value='179:10'):
             device.stat.return_value.st_dev = dev
             device.open.return_value = 81
@@ -139,7 +152,7 @@ class BoardCheck(unittest.TestCase):
             device.pread.return_value = bytes(sb[:500])
             with self.assertRaisesRegex(b.CheckError, '短读'):
                 b.root_blocks(node, sectors)
-            device.fstat.return_value.st_rdev = os.makedev(179, 8)
+            device.fstat.return_value.st_rdev = fake_makedev(179, 8)
             device.pread.reset_mock()
             with self.assertRaisesRegex(b.CheckError, '设备号'):
                 b.root_blocks(node, sectors)
@@ -152,6 +165,137 @@ class BoardCheck(unittest.TestCase):
             self.assertEqual(b.main(True), 3)
             tf.assert_not_called()
             run.assert_not_called()
+
+    def test_release_families_and_current_message(self):
+        files = {
+            '/etc/os-release': 'ID=ubuntu\nVERSION_ID="26.04"\nVERSION_CODENAME=resolute\n',
+            '/proc/device-tree/model': b.MODEL,
+            '/proc/device-tree/compatible': 'radxa,rockpis\0rockchip,rk3308\0',
+        }
+        for release in b.RELEASES:
+            with patch.object(b, 'KERNEL', release), \
+                 patch.object(b.sys, 'platform', 'linux'), \
+                 patch.object(b.os, 'uname', return_value=SimpleNamespace(machine='aarch64')), \
+                 patch.object(b.os, 'geteuid', return_value=0), \
+                 patch.object(b, 'read', side_effect=lambda path: files[path]):
+                self.assertTrue(b.identity())
+        for release in ('6.18.70-rockpis-v13-gw3', '6.18.70-rockpis-v13-gw',
+                        '6.18.70-rockpis-v13-gw1-extra', '6.18.70-rockpis-v13 '):
+            with patch.object(b, 'KERNEL', release), \
+                 patch.object(b.sys, 'platform', 'linux'), \
+                 patch.object(b.os, 'uname', return_value=SimpleNamespace(machine='aarch64')), \
+                 patch.object(b.os, 'geteuid', return_value=0), \
+                 patch.object(b, 'read', side_effect=lambda path: files[path]):
+                with self.assertRaises(b.CheckError) as caught:
+                    b.identity()
+                self.assertIn(release, str(caught.exception))
+
+    def test_config_requirements_are_version_aware(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'expansion.required'
+            path.write_text('EXFAT_FS=m\nWIREGUARD=m\nI2C_MUX_PCA954x=m\n')
+            with patch.object(b, 'EXPANSION_REQUIRED', path):
+                for release in (b.BASELINE, b.GW1):
+                    with patch.object(b, 'read', side_effect=AssertionError('manifest must not be read')):
+                        self.assertEqual(b.config_requirements(release),
+                                         ['CONFIG_'+name for name in b.REQUIRED])
+                required = b.config_requirements(b.GW2)
+                self.assertEqual(required[:len(b.REQUIRED)],
+                                 ['CONFIG_'+name for name in b.REQUIRED])
+                self.assertEqual(required[-3:], ['CONFIG_EXFAT_FS=m', 'CONFIG_WIREGUARD=m', 'CONFIG_I2C_MUX_PCA954x=m'])
+            path.write_text('NOT A CONFIG LINE\n')
+            with patch.object(b, 'EXPANSION_REQUIRED', path), self.assertRaises(b.CheckError):
+                b.config_requirements(b.GW2)
+            with patch.object(b, 'EXPANSION_REQUIRED', Path(tmp)/'missing'), self.assertRaises(b.CheckError):
+                b.config_requirements(b.GW2)
+
+    def test_gw2_drivers_check_every_expansion_module(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            required = root/'expansion.required'
+            modules = root/'expansion.modules'
+            required.write_text('EXFAT_FS=m\nWIREGUARD=m\n')
+            names = ['exfat', 'wireguard', 'can-raw', 'uvcvideo']
+            modules.write_text('\n'.join(names)+'\n')
+            flags = {'CONFIG_'+name for name in b.REQUIRED}
+            flags.update({'CONFIG_EXFAT_FS=m', 'CONFIG_WIREGUARD=m'})
+            calls = []
+
+            def fake_command(*args):
+                calls.append(args)
+                return b.GW2
+
+            with patch.object(b, 'KERNEL', b.GW2), \
+                 patch.object(b, 'EXPANSION_REQUIRED', required), \
+                 patch.object(b, 'EXPANSION_MODULES', modules), \
+                 patch.object(b, 'kernel_flags', return_value=flags), \
+                 patch.object(b, 'command', side_effect=fake_command):
+                b.drivers()
+            checked = {args[-1] for args in calls}
+            self.assertTrue(set(names) <= checked)
+            self.assertTrue({'rtw88_8723ds', 'spidev', 'usbip-host'} <= checked)
+            self.assertEqual(len(calls), len(checked))
+
+            def wrong_version(*args):
+                return b.GW1 if args[-1] == 'wireguard' else b.GW2
+
+            with patch.object(b, 'KERNEL', b.GW2), \
+                 patch.object(b, 'EXPANSION_REQUIRED', required), \
+                 patch.object(b, 'EXPANSION_MODULES', modules), \
+                 patch.object(b, 'kernel_flags', return_value=flags), \
+                 patch.object(b, 'command', side_effect=wrong_version):
+                with self.assertRaisesRegex(b.CheckError, 'wireguard'):
+                    b.drivers()
+
+            def missing_module(*args):
+                if args[-1] == 'exfat':
+                    raise subprocess.CalledProcessError(1, 'modinfo')
+                return b.GW2
+
+            with patch.object(b, 'KERNEL', b.GW2), \
+                 patch.object(b, 'EXPANSION_REQUIRED', required), \
+                 patch.object(b, 'EXPANSION_MODULES', modules), \
+                 patch.object(b, 'kernel_flags', return_value=flags), \
+                 patch.object(b, 'command', side_effect=missing_module):
+                with self.assertRaisesRegex(b.CheckError, 'exfat'):
+                    b.drivers()
+
+    def test_gw2_feature_checks_allow_zstd_firmware(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for index, name in enumerate(b.GW2_FIRMWARE):
+                target = root/(name+'.zst' if index % 2 else name)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b'firmware')
+            with patch.object(b, 'KERNEL', b.GW2), \
+                 patch.object(b, 'FIRMWARE_ROOTS', (root,)), \
+                 patch.object(b, 'tool_path', return_value='/usr/bin/tool'), \
+                 patch.object(b, 'command', return_value=b.GW2):
+                b.gw2_features()
+            self.assertEqual(b.EVENTS['PASS'], 3)
+            self.assertGreater(b.EVENTS['MANUAL'], 0)
+
+    def test_gw2_feature_checks_fail_missing_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in b.GW2_FIRMWARE:
+                if name == b.GW2_FIRMWARE[0]:
+                    continue
+                target = root/name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b'firmware')
+            with patch.object(b, 'KERNEL', b.GW2), \
+                 patch.object(b, 'FIRMWARE_ROOTS', (root,)), \
+                 patch.object(b, 'tool_path', return_value='/usr/bin/tool'), \
+                 patch.object(b, 'command', return_value=b.GW2):
+                with self.assertRaisesRegex(b.CheckError, b.GW2_FIRMWARE[0].split('/')[-1]):
+                    b.gw2_features()
+            with patch.object(b, 'KERNEL', b.GW2), \
+                 patch.object(b, 'FIRMWARE_ROOTS', (root,)), \
+                 patch.object(b, 'tool_path', lambda name: None if name == 'wg' else '/usr/bin/tool'), \
+                 patch.object(b, 'command', return_value=b.GW2):
+                with self.assertRaisesRegex(b.CheckError, 'wg'):
+                    b.gw2_features()
 
     def test_selection_and_safety(self):
         checks = ['identity', 'tf', 'layout', 'boot_files', 'cpu', 'memory', 'thermal', 'services', 'ssh',
@@ -167,6 +311,18 @@ class BoardCheck(unittest.TestCase):
                 if failed == 'tf':
                     mocks['layout'].assert_not_called()
                     mocks['boot_files'].assert_not_called()
+
+    def test_gw2_features_are_selected_only_for_gw2(self):
+        checks = ['identity', 'tf', 'layout', 'boot_files', 'cpu', 'memory', 'thermal', 'services',
+                  'ssh', 'ethernet', 'wireless', 'packages', 'leds', 'drivers', 'headers',
+                  'gw2_features', 'online', 'io_test', 'logs']
+        for release, expected in [(b.GW1, False), (b.GW2, True)]:
+            with ExitStack() as resources:
+                mocks = {name: resources.enter_context(patch.object(b, name, return_value=True))
+                         for name in checks}
+                resources.enter_context(patch.object(b, 'KERNEL', release))
+                self.assertEqual(b.main(False), 0)
+                self.assertEqual(mocks['gw2_features'].called, expected)
 
     def test_service_detection(self):
         text = '\n\n'.join('Id='+name+'.service\nActiveState=active\nUnitFileState=enabled\nNRestarts=0'

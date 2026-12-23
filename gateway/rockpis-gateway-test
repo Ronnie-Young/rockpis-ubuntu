@@ -3,17 +3,20 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import socket
 import subprocess
+import time
 import sys
 
 SELF = str(Path(__file__).resolve())
-RELEASE = '6.18.70-rockpis-v13-gw1'
+RELEASE = '6.18.70-rockpis-v13-gw2'
+ORIGDST = getattr(socket, 'IP_RECVORIGDSTADDR', 20)  # Linux uapi/linux/in.h
 PROBE = """
 table inet private_probe {
     chain pre {
         type filter hook prerouting priority mangle - 5; policy accept;
-        iifname "end0" meta l4proto { tcp, udp } socket transparent 1 counter
+        iifname "end0" ip daddr 198.51.100.20 udp dport 52346 socket transparent 1 counter
         iifname "end0" ip daddr 198.51.100.9 meta l4proto { tcp, udp } th dport 443 meta mark set 0x20 ct mark set meta mark tproxy ip to 127.0.0.1:52345 counter accept
     }
     chain dns {
@@ -41,6 +44,14 @@ def check_private(parent):
         sys.exit('No private network namespace. Refusing to change networking.')
 
 
+def udp_destination(ancillary):
+    for level, kind, addr in ancillary:
+        if (level == socket.IPPROTO_IP and kind == ORIGDST and len(addr) >= 16
+                and int.from_bytes(addr[:2], sys.byteorder) == socket.AF_INET):
+            return socket.inet_ntoa(addr[4:8]), int.from_bytes(addr[2:4], 'big')
+    return None
+
+
 def client():
     print('ready', flush=True)
     if sys.stdin.readline().strip() != 'start':
@@ -55,8 +66,15 @@ def client():
                 sock.settimeout(4)
                 sock.connect((dest, port))
                 sock.sendall(b'probe')
-                if kind == socket.SOCK_STREAM and sock.recv(16) != b'ok':
-                    sys.exit('Missing TCP reply')
+                if (kind == socket.SOCK_STREAM or port == 53) and sock.recv(16) != b'ok':
+                    sys.exit('Missing probe reply')
+    # Positive nft socket-match probe.  The matching transparent UDP socket is
+    # bound to the original destination in the server namespace.  This packet
+    # is counted in the socket expression and may be dropped later; no reply is
+    # expected from this private address.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.connect(('198.51.100.20', 52346))
+        sock.sendall(b'socket-probe')
 
 
 def probe():
@@ -70,12 +88,17 @@ def probe():
     guard = Path('/usr/lib/rockpis/gateway/guard.nft').read_text()
     guard = guard.replace('@LAN@', '192.0.2.0/24').replace('@ADDR@', '192.0.2.1')
     run('nft', '-f', '-', data=guard + '\n' + PROBE)
+    socket_probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    socket_probe.setsockopt(socket.IPPROTO_IP, getattr(socket, 'IP_TRANSPARENT', 19), 1)
+    socket_probe.bind(('198.51.100.20', 52346))
     listeners = []
     for port in (52345, 52353):
         for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
             sock = socket.socket(socket.AF_INET, kind)
             if port == 52345:
                 sock.setsockopt(socket.IPPROTO_IP, getattr(socket, 'IP_TRANSPARENT', 19), 1)
+                if kind == socket.SOCK_DGRAM:
+                    sock.setsockopt(socket.IPPROTO_IP, ORIGDST, 1)
             sock.bind(('127.0.0.1' if port == 52345 else '0.0.0.0', port))
             sock.settimeout(6)
             if kind == socket.SOCK_STREAM:
@@ -100,17 +123,33 @@ def probe():
                                 sys.exit('Original TPROXY destination was lost')
                             payload = conn.recv(5, socket.MSG_WAITALL)
                             conn.sendall(b'ok')
+                    elif port == 52345:
+                        payload, ancillary, _, _ = sock.recvmsg(16, socket.CMSG_SPACE(16))
+                        if udp_destination(ancillary) != ('198.51.100.9', 443):
+                            sys.exit('Original UDP TPROXY destination was lost')
                     else:
-                        payload = sock.recv(16)
+                        payload, source = sock.recvfrom(16)
+                        sock.sendto(b'ok', source)
                     if payload != b'probe':
                         sys.exit('Unexpected payload')
                     print('PASS', 'TCP' if tcp else 'UDP', 'TPROXY' if port == 52345 else 'port 53 REDIRECT')
             if peer.wait(timeout=6):
                 sys.exit('Client error')
+            socket_hit = None
+            for attempt in range(20):
+                probe_rules = run('nft', '-a', 'list', 'table', 'inet', 'private_probe')
+                socket_hit = re.search(r'socket\s+transparent\s+1\s+counter\s+packets\s+(\d+)', probe_rules)
+                if socket_hit and int(socket_hit.group(1)) > 0:
+                    break
+                time.sleep(0.1)
+            if not socket_hit or int(socket_hit.group(1)) <= 0:
+                sys.exit('Socket match counter did not record any matching packet')
+            print('PASS socket match counter', socket_hit.group(1))
             print(run('nft', 'list', 'table', 'inet', 'rockpis_guard'))
         finally:
             if peer.poll() is None:
                 peer.kill()
+    socket_probe.close()
 
 
 def main():
@@ -125,7 +164,7 @@ def main():
         check_private(args.client or args.server)
         return client() if args.client else probe()
     if os.uname().release != RELEASE and not args.builder:
-        sys.exit('Expected GW1 on the target')
+        sys.exit('Expected GW2 on the target')
     print('Target kernel' if not args.builder else 'CI host kernel only', os.uname().release, flush=True)
     run_ns = ['unshare', '--net', SELF, '--server', namespace()]
     sys.exit(subprocess.run(run_ns, timeout=45).returncode)

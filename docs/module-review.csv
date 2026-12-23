@@ -1,0 +1,777 @@
+radxa_ko,gw1_basename_candidates,decision,gw2_symbols,gw2_driver_or_module,test_id,reason
+crypto/async_tx/async_memcpy.ko,,本轮新增,CONFIG_ASYNC_MEMCPY=m,async_memcpy.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ASYNC_MEMCPY=m，安装 async_memcpy.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+crypto/async_tx/async_pq.ko,,本轮新增,CONFIG_ASYNC_PQ=m,async_pq.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ASYNC_PQ=m，安装 async_pq.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+crypto/async_tx/async_raid6_recov.ko,,本轮新增,CONFIG_ASYNC_RAID6_RECOV=m,async_raid6_recov.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ASYNC_RAID6_RECOV=m，安装 async_raid6_recov.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+crypto/async_tx/async_tx.ko,,本轮新增,CONFIG_ASYNC_CORE=m,async_tx.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ASYNC_CORE=m，安装 async_tx.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+crypto/async_tx/async_xor.ko,,本轮新增,CONFIG_ASYNC_XOR=m,async_xor.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ASYNC_XOR=m，安装 async_xor.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+crypto/md4.ko,,明确暂缓,CONFIG_CRYPTO_MD4=n（隐藏/未出现）,无,none,6.18 有该密码算法符号但 GW1/GW2 均未启用；本轮新增密码/RAID 依赖已由 expansion 与隐藏选择覆盖，该单独算法不是运行必需。
+crypto/michael_mic.ko,,明确暂缓,CONFIG_CRYPTO_MICHAEL_MIC=n（隐藏/未出现）,无,none,6.18 有该密码算法符号但 GW1/GW2 均未启用；本轮新增密码/RAID 依赖已由 expansion 与隐藏选择覆盖，该单独算法不是运行必需。
+crypto/xor.ko,,本轮新增,CONFIG_XOR_BLOCKS=m,xor.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_XOR_BLOCKS=m，安装 xor.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/bcma/bcma.ko,,不适配,CONFIG_BCMA=n; CONFIG_SSB=n,无,none,BCMA/SSB 是 Broadcom 的 SoC/总线核心，RK3308 板不使用；没有对应总线或 Wi-Fi 模组。
+drivers/block/aoe/aoe.ko,,明确暂缓,CONFIG_ATA_OVER_ETH=n（隐藏/未出现）,无,none,可选块设备协议/目标（AoE/DRBD/RBD），GW2 未启用；本轮用 NBD/iSCSI/Device Mapper 覆盖块存储需求。
+drivers/block/cryptoloop.ko,,移除且无替代,CONFIG_BLK_DEV_CRYPTOLOOP 已不存在；CONFIG_DM_CRYPT=m,dm-crypt.ko,none,旧 cryptoloop 已从主线移除且格式陈旧；本轮启用 dm-crypt.ko 提供新的加密卷能力，但它不是 cryptoloop 的块格式兼容替代。
+drivers/block/drbd/drbd.ko,,明确暂缓,CONFIG_BLK_DEV_DRBD=n（隐藏/未出现）,无,none,可选块设备协议/目标（AoE/DRBD/RBD），GW2 未启用；本轮用 NBD/iSCSI/Device Mapper 覆盖块存储需求。
+drivers/block/nbd.ko,,本轮新增,CONFIG_BLK_DEV_NBD=m,nbd.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_BLK_DEV_NBD=m，安装 nbd.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/block/rbd.ko,,明确暂缓,CONFIG_BLK_DEV_RBD=n（隐藏/未出现）,无,none,可选块设备协议/目标（AoE/DRBD/RBD），GW2 未启用；本轮用 NBD/iSCSI/Device Mapper 覆盖块存储需求。
+drivers/block/zram/zram.ko,,已内建,CONFIG_ZRAM=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_ZRAM=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/bluetooth/hci_uart.ko,drivers/bluetooth/hci_uart.ko,保留,CONFIG_BT_HCIUART=m,hci_uart.ko,static:rockpis-check,GW1 已有同路径 hci_uart.ko，GW2 的最终 CONFIG_BT_HCIUART=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/connector/cn.ko,,明确暂缓,CONFIG_CONNECTOR=n（隐藏/未出现）,无,none,6.18 有符号但本轮未启用；按需维护，未臆造设备 ID。
+drivers/hid/hid-a4tech.ko,,已内建,CONFIG_HID_A4TECH=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_A4TECH=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-alps.ko,,明确暂缓,CONFIG_HID_ALPS=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-apple.ko,,已内建,CONFIG_HID_APPLE=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_APPLE=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-appleir.ko,,明确暂缓,CONFIG_HID_APPLEIR=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-aureal.ko,,明确暂缓,CONFIG_HID_AUREAL=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-axff.ko,,明确暂缓,CONFIG_HID_ACRUX=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-belkin.ko,,已内建,CONFIG_HID_BELKIN=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_BELKIN=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-betopff.ko,,明确暂缓,CONFIG_HID_BETOP_FF=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-cherry.ko,,已内建,CONFIG_HID_CHERRY=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_CHERRY=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-chicony.ko,drivers/hid/hid-chicony.ko,保留,CONFIG_HID_CHICONY=m,hid-chicony.ko,static:rockpis-check,GW1 已有同路径 hid-chicony.ko，GW2 的最终 CONFIG_HID_CHICONY=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/hid/hid-corsair.ko,,明确暂缓,CONFIG_HID_CORSAIR=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-cp2112.ko,,明确暂缓,CONFIG_HID_CP2112=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-cypress.ko,,已内建,CONFIG_HID_CYPRESS=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_CYPRESS=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-dr.ko,,明确暂缓,CONFIG_HID_DRAGONRISE=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-elecom.ko,,明确暂缓,CONFIG_HID_ELECOM=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-elo.ko,,明确暂缓,CONFIG_HID_ELO=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-emsff.ko,,明确暂缓,CONFIG_HID_EMS_FF=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-ezkey.ko,,已内建,CONFIG_HID_EZKEY=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_EZKEY=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-gaff.ko,,明确暂缓,CONFIG_HID_GREENASIA=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-gembird.ko,,明确暂缓,CONFIG_HID_GEMBIRD=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-gfrm.ko,,明确暂缓,CONFIG_HID_GFRM=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-gt683r.ko,,明确暂缓,CONFIG_HID_GT683R=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-gyration.ko,,明确暂缓,CONFIG_HID_GYRATION=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-holtek-kbd.ko,,明确暂缓,CONFIG_HID_HOLTEK=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-holtek-mouse.ko,,明确暂缓,CONFIG_HID_HOLTEK=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-holtekff.ko,,明确暂缓,CONFIG_HID_HOLTEK=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-icade.ko,,明确暂缓,CONFIG_HID_ICADE=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-kensington.ko,,已内建,CONFIG_HID_KENSINGTON=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_KENSINGTON=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-keytouch.ko,,明确暂缓,CONFIG_HID_KEYTOUCH=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-kye.ko,,明确暂缓,CONFIG_HID_KYE=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-lcpower.ko,,明确暂缓,CONFIG_HID_LCPOWER=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-lenovo.ko,,明确暂缓,CONFIG_HID_LENOVO=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-logitech-dj.ko,,明确暂缓,CONFIG_HID_LOGITECH_DJ=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-logitech-hidpp.ko,,明确暂缓,CONFIG_HID_LOGITECH_HIDPP=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-logitech.ko,,明确暂缓,CONFIG_HID_LOGITECH=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-microsoft.ko,,已内建,CONFIG_HID_MICROSOFT=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_MICROSOFT=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-monterey.ko,,已内建,CONFIG_HID_MONTEREY=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_HID_MONTEREY=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/hid/hid-multitouch.ko,,本轮新增,CONFIG_HID_MULTITOUCH=m,hid-multitouch.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_HID_MULTITOUCH=m，安装 hid-multitouch.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/hid/hid-ntrig.ko,,明确暂缓,CONFIG_HID_NTRIG=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-ortek.ko,,明确暂缓,CONFIG_HID_ORTEK=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-penmount.ko,,明确暂缓,CONFIG_HID_PENMOUNT=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-petalynx.ko,,明确暂缓,CONFIG_HID_PETALYNX=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-picolcd.ko,,明确暂缓,CONFIG_HID_PICOLCD=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-pl.ko,,明确暂缓,CONFIG_HID_PANTHERLORD=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-plantronics.ko,,明确暂缓,CONFIG_HID_PLANTRONICS=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-primax.ko,,明确暂缓,CONFIG_HID_PRIMAX=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-prodikeys.ko,,明确暂缓,CONFIG_HID_PRODIKEYS=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-rmi.ko,,明确暂缓,CONFIG_HID_RMI=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-roccat-arvo.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-common.ko,,明确暂缓,CONFIG_HID_ROCCAT=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-roccat-isku.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-kone.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-koneplus.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-konepure.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-kovaplus.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-lua.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-pyra.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-ryos.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat-savu.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-roccat.ko,,明确暂缓,CONFIG_HID_ROCCAT=n,无,none,Roccat HID 设备支持仍由单一 CONFIG_HID_ROCCAT 控制（各子对象合成 hid-roccat.ko）；本轮只保留通用 HID，Rocccat 未启用，按需再开。
+drivers/hid/hid-saitek.ko,,明确暂缓,CONFIG_HID_SAITEK=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-samsung.ko,,明确暂缓,CONFIG_HID_SAMSUNG=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-sensor-custom.ko,,明确暂缓,CONFIG_HID_SENSOR_CUSTOM_SENSOR=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-sensor-hub.ko,,明确暂缓,CONFIG_HID_SENSOR_HUB=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-sjoy.ko,,明确暂缓,CONFIG_HID_SMARTJOYPLUS=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-sony.ko,,明确暂缓,CONFIG_HID_SONY=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-speedlink.ko,,明确暂缓,CONFIG_HID_SPEEDLINK=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-steelseries.ko,,明确暂缓,CONFIG_HID_STEELSERIES=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-sunplus.ko,,明确暂缓,CONFIG_HID_SUNPLUS=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-thingm.ko,,移除且无替代,6.18 无 HID_THINGM,无,none,示波器前端的 HID ThingM 驱动已不在 6.18 树中；无替代且不在本轮外设范围。
+drivers/hid/hid-tivo.ko,,明确暂缓,CONFIG_HID_TIVO=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-tmff.ko,,明确暂缓,CONFIG_HID_THRUSTMASTER=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-topseed.ko,,明确暂缓,CONFIG_HID_TOPSEED=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-twinhan.ko,,明确暂缓,CONFIG_HID_TWINHAN=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-uclogic.ko,,明确暂缓,CONFIG_HID_KUNIT_TEST=n（隐藏/未出现）; CONFIG_HID_UCLOGIC=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-waltop.ko,,明确暂缓,CONFIG_HID_WALTOP=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-wiimote.ko,,明确暂缓,CONFIG_HID_WIIMOTE=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-xinmo.ko,,明确暂缓,CONFIG_HID_XINMO=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-zpff.ko,,明确暂缓,CONFIG_HID_ZEROPLUS=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/hid-zydacron.ko,,明确暂缓,CONFIG_HID_ZYDACRON=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/i2c-hid/i2c-hid.ko,,明确暂缓,CONFIG_I2C_HID_CORE=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/hid/wacom.ko,,明确暂缓,CONFIG_HID_WACOM=n（隐藏/未出现）,无,none,USB HID 厂商专用驱动可由 6.18 按需提供，但本轮只保留既有通用 HID 与新增 HID_MULTITOUCH；该符号未启用，避免把大量厂商驱动塞进镜像。
+drivers/i2c/i2c-stub.ko,,明确暂缓,CONFIG_I2C_STUB=n（隐藏/未出现）,无,none,6.18 有符号但本轮未启用；按需维护，未臆造设备 ID。
+drivers/input/mouse/appletouch.ko,,明确暂缓,CONFIG_MOUSE_APPLETOUCH=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/bcm5974.ko,,明确暂缓,CONFIG_MOUSE_BCM5974=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/cyapatp.ko,,明确暂缓,CONFIG_MOUSE_CYAPA=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/elan_i2c.ko,,明确暂缓,CONFIG_MOUSE_ELAN_I2C=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/gpio_mouse.ko,,明确暂缓,CONFIG_MOUSE_GPIO=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/psmouse.ko,,已内建,CONFIG_MOUSE_PS2=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_MOUSE_PS2=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+drivers/input/mouse/sermouse.ko,,明确暂缓,CONFIG_MOUSE_SERIAL=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/synaptics_i2c.ko,,明确暂缓,CONFIG_MOUSE_SYNAPTICS_I2C=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/synaptics_usb.ko,,明确暂缓,CONFIG_MOUSE_SYNAPTICS_USB=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mouse/vsxxxaa.ko,,明确暂缓,CONFIG_MOUSE_VSXXXAA=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/mousedev.ko,,明确暂缓,CONFIG_INPUT_MOUSEDEV=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/input/touchscreen/ads7846.ko,,明确暂缓,CONFIG_TOUCHSCREEN_ADS7846=n（隐藏/未出现）,无,none,输入核心/evdev 已有；该具体鼠标/触摸屏驱动在 6.18 存在但未按需启用，没有已确认的板载硬件。
+drivers/md/bcache/bcache.ko,,明确暂缓,CONFIG_BCACHE=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-bio-prison.ko,,本轮新增,CONFIG_DM_BIO_PRISON=m,dm-bio-prison.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_BIO_PRISON=m，安装 dm-bio-prison.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/dm-bufio.ko,,本轮新增,CONFIG_DM_BUFIO=m,dm-bufio.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_BUFIO=m，安装 dm-bufio.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/dm-cache-cleaner.ko,,移除且无替代,CONFIG_DM_CACHE=n; CONFIG_DM_CACHE_SMQ=n,无（旧 policy 已移除）,none,旧 dm-cache cleaner/mq policy 源文件在 6.18 已不存在；dm-cache 现仅保留 smq policy，且整个 DM_CACHE 本轮也未启用。
+drivers/md/dm-cache-mq.ko,,移除且无替代,CONFIG_DM_CACHE=n; CONFIG_DM_CACHE_SMQ=n,无（旧 policy 已移除）,none,旧 dm-cache cleaner/mq policy 源文件在 6.18 已不存在；dm-cache 现仅保留 smq policy，且整个 DM_CACHE 本轮也未启用。
+drivers/md/dm-cache-smq.ko,,明确暂缓,CONFIG_DM_CACHE_SMQ=n（依赖 DM_CACHE=n）,无,none,6.18 仍有 dm-cache-smq（Kconfig 存在），但本轮只启用 DM_CRYPT/SNAPSHOT/VERITY/THIN；DM_CACHE 未选，故明确暂缓。
+drivers/md/dm-cache.ko,,明确暂缓,CONFIG_DM_CACHE=n,无,none,dm-cache 可选但本轮不启用；存储优先级集中在 exFAT、NTFS3、Btrfs、NFS/CIFS、MD、dm-crypt/verity、NBD/iSCSI，缓存目标留待以后。
+drivers/md/dm-crypt.ko,,本轮新增,CONFIG_DM_CRYPT=m,dm-crypt.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_CRYPT=m，安装 dm-crypt.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/dm-delay.ko,,明确暂缓,CONFIG_DM_DELAY=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-era.ko,,明确暂缓,CONFIG_DM_ERA=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-flakey.ko,,明确暂缓,CONFIG_DM_FLAKEY=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-log-userspace.ko,,明确暂缓,CONFIG_DM_LOG_USERSPACE=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-log-writes.ko,,明确暂缓,CONFIG_DM_LOG_WRITES=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-log.ko,,明确暂缓,CONFIG_DM_MIRROR=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-mirror.ko,,明确暂缓,CONFIG_DM_MIRROR=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-multipath.ko,,明确暂缓,CONFIG_DM_MULTIPATH=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-queue-length.ko,,明确暂缓,CONFIG_DM_MULTIPATH_QL=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-raid.ko,,明确暂缓,CONFIG_DM_RAID=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-region-hash.ko,,明确暂缓,CONFIG_DM_MIRROR=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-round-robin.ko,,明确暂缓,CONFIG_DM_MULTIPATH=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-service-time.ko,,明确暂缓,CONFIG_DM_MULTIPATH_ST=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-snapshot.ko,,本轮新增,CONFIG_DM_SNAPSHOT=m,dm-snapshot.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_SNAPSHOT=m，安装 dm-snapshot.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/dm-switch.ko,,明确暂缓,CONFIG_DM_SWITCH=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/dm-thin-pool.ko,,本轮新增,CONFIG_DM_THIN_PROVISIONING=m,dm-thin-pool.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_THIN_PROVISIONING=m，安装 dm-thin-pool.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/dm-verity.ko,,本轮新增,CONFIG_DM_VERITY=m,dm-verity.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_VERITY=m，安装 dm-verity.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/dm-zero.ko,,明确暂缓,CONFIG_DM_ZERO=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/faulty.ko,,移除且无替代,无对应 6.18 符号,无,none,旧 Device Mapper faulty 测试目标在 6.18 已移除（源码与 Kconfig 均无对应项），无同名替代。
+drivers/md/linear.ko,,明确暂缓,CONFIG_MD_LINEAR=n（隐藏/未出现）,无,none,可选 Device Mapper/MD 目标在 6.18 存在但未在本轮启用（本轮选了 dm-crypt/verity/snapshot/thin + md raid0/1/10/456）。
+drivers/md/md-mod.ko,,本轮新增,CONFIG_BLK_DEV_MD=m,md-mod.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_BLK_DEV_MD=m，安装 md-mod.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/multipath.ko,,移除且无替代,无对应 6.18 符号,无,none,旧 MD multipath（drivers/md/multipath.ko）已不在 6.18；现代 dm-multipath 是独立 Device Mapper 目标（DM_MULTIPATH=n，未启用），不是旧模块的直接替代。
+drivers/md/persistent-data/dm-persistent-data.ko,,本轮新增,CONFIG_DM_PERSISTENT_DATA=m,dm-persistent-data.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DM_PERSISTENT_DATA=m，安装 dm-persistent-data.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/raid0.ko,,本轮新增,CONFIG_MD_RAID0=m,raid0.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MD_RAID0=m，安装 raid0.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/raid1.ko,,本轮新增,CONFIG_MD_RAID1=m,raid1.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MD_RAID1=m，安装 raid1.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/raid10.ko,,本轮新增,CONFIG_MD_RAID10=m,raid10.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MD_RAID10=m，安装 raid10.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/md/raid456.ko,,本轮新增,CONFIG_MD_RAID456=m,raid456.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MD_RAID456=m，安装 raid456.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/media/common/cx2341x.ko,,明确暂缓,CONFIG_VIDEO_CX2341X=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/common/cypress_firmware.ko,,明确暂缓,CONFIG_CYPRESS_FIRMWARE=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/common/tveeprom.ko,,明确暂缓,CONFIG_VIDEO_TVEEPROM=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/dvb-frontends/lgdt3305.ko,,明确暂缓,CONFIG_DVB_LGDT3305=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/dvb-frontends/lgdt3306a.ko,,明确暂缓,CONFIG_DVB_LGDT3306A=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/dvb-frontends/mb86a20s.ko,,明确暂缓,CONFIG_DVB_MB86A20S=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/dvb-frontends/si2165.ko,,明确暂缓,CONFIG_DVB_SI2165=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/dvb-frontends/tda18271c2dd.ko,,明确暂缓,CONFIG_DVB_TDA18271C2DD=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/i2c/cx25840/cx25840.ko,,明确暂缓,CONFIG_VIDEO_CX25840=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/tuners/si2157.ko,,明确暂缓,CONFIG_MEDIA_TUNER_SI2157=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/cpia2/cpia2.ko,,移除且无替代,6.18 无对应 CONFIG_* / 源码,无,none,这些旧 USB 摄像头驱动已在 6.18 删除，树中无对应 Kconfig/Makefile；本轮摄像头输入走 UVC（USB_VIDEO_CLASS=m）。
+drivers/media/usb/cx231xx/cx231xx-alsa.ko,,明确暂缓,CONFIG_VIDEO_CX231XX_ALSA=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/cx231xx/cx231xx-dvb.ko,,明确暂缓,CONFIG_VIDEO_CX231XX_DVB=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/cx231xx/cx231xx.ko,,明确暂缓,CONFIG_VIDEO_CX231XX=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/gspca/gspca_main.ko,,明确暂缓,CONFIG_USB_GSPCA=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/pwc/pwc.ko,,明确暂缓,CONFIG_USB_PWC=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/s2255/s2255drv.ko,,明确暂缓,CONFIG_USB_S2255=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/stkwebcam/stkwebcam.ko,,移除且无替代,6.18 无对应 CONFIG_* / 源码,无,none,这些旧 USB 摄像头驱动已在 6.18 删除，树中无对应 Kconfig/Makefile；本轮摄像头输入走 UVC（USB_VIDEO_CLASS=m）。
+drivers/media/usb/usbtv/usbtv.ko,,明确暂缓,CONFIG_VIDEO_USBTV=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/usb/zr364xx/zr364xx.ko,,移除且无替代,6.18 无对应 CONFIG_* / 源码,无,none,这些旧 USB 摄像头驱动已在 6.18 删除，树中无对应 Kconfig/Makefile；本轮摄像头输入走 UVC（USB_VIDEO_CLASS=m）。
+drivers/media/v4l2-core/tuner.ko,,明确暂缓,CONFIG_VIDEO_TUNER=n（隐藏/未出现）,无,none,6.18 可编译的旧媒体/USB 摄像头或调谐器驱动；本轮只启用 UVC 输入，未启用该设备专用驱动（没有对应硬件/固件）。
+drivers/media/v4l2-core/videobuf-core.ko,,移除且无替代,6.18 无对应符号；使用 VIDEOBUF2,videobuf2-*.ko（本轮由 MEDIA_SUPPORT 选择）,none,旧 videobuf 框架已被 videobuf2 取代并从 6.18 删除；当前 UVC/V4L2 路径由 MEDIA_SUPPORT=m 选出的 videobuf2_* 提供。
+drivers/media/v4l2-core/videobuf-dvb.ko,,移除且无替代,6.18 无对应符号；使用 VIDEOBUF2,videobuf2-*.ko（本轮由 MEDIA_SUPPORT 选择）,none,旧 videobuf 框架已被 videobuf2 取代并从 6.18 删除；当前 UVC/V4L2 路径由 MEDIA_SUPPORT=m 选出的 videobuf2_* 提供。
+drivers/media/v4l2-core/videobuf-vmalloc.ko,,移除且无替代,6.18 无对应符号；使用 VIDEOBUF2,videobuf2-*.ko（本轮由 MEDIA_SUPPORT 选择）,none,旧 videobuf 框架已被 videobuf2 取代并从 6.18 删除；当前 UVC/V4L2 路径由 MEDIA_SUPPORT=m 选出的 videobuf2_* 提供。
+drivers/misc/eeprom/eeprom_93cx6.ko,,明确暂缓,CONFIG_EEPROM_93CX6=n（隐藏/未出现）,无,none,6.18 有符号但本轮未启用；按需维护，未臆造设备 ID。
+drivers/mtd/chips/cfi_cmdset_0001.ko,,不适配,CONFIG_MTD_CFI_INTELEXT=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/cfi_cmdset_0002.ko,,不适配,CONFIG_MTD_CFI_AMDSTD=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/cfi_cmdset_0020.ko,,不适配,CONFIG_MTD_CFI_STAA=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/cfi_probe.ko,,不适配,CONFIG_MTD_CFI=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/cfi_util.ko,,不适配,CONFIG_MTD_CFI_UTIL=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/chipreg.ko,,不适配,CONFIG_MTD=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/gen_probe.ko,,不适配,CONFIG_MTD_GEN_PROBE=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/chips/jedec_probe.ko,,不适配,CONFIG_MTD_JEDECPROBE=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/cmdlinepart.ko,,不适配,CONFIG_MTD_CMDLINE_PARTS=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/mtd.ko,,不适配,CONFIG_MTD=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/mtd_blkdevs.ko,,不适配,CONFIG_MTD_BLKDEVS=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/mtdblock.ko,,不适配,CONFIG_MTD_BLOCK=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/nand/nand_ids.ko,,不适配,CONFIG_MTD 未启用（NAND IDs 已并入 nandcore）,无,none,旧 nand_ids 表在 6.18 已并入 MTD NAND 核心；V1.3 的启动/根盘是 SD（eMMC/SD NAND 走 MMC 控制器），DTB 无并行 NAND/CFI 节点，整个 MTD 组不适配。
+drivers/mtd/ofpart.ko,,不适配,CONFIG_MTD_OF_PARTS=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/spi-nor/spi-nor.ko,,不适配,CONFIG_MTD_SPI_NOR=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/mtd/ubi/ubi.ko,,不适配,CONFIG_MTD_UBI=n（隐藏/未出现）,无,none,V1.3 无 CFI/NAND/UBI 总线或节点，根盘为 SD/eMMC；MTD 组未启用且没有用户态 mtd-utils。
+drivers/net/bonding/bonding.ko,,本轮新增,CONFIG_BONDING=m,bonding.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_BONDING=m，安装 bonding.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/dummy.ko,,本轮新增,CONFIG_DUMMY=m,dummy.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_DUMMY=m，安装 dummy.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/eql.ko,,不适配,CONFIG_EQUALIZER=n（隐藏/未出现）,无,none,EQL 用于同步串行线路均衡，V1.3 没有这种 WAN 硬件。
+drivers/net/geneve.ko,,明确暂缓,CONFIG_GENEVE=n（隐藏/未出现）,无,none,通用网络/L2 辅助驱动，6.18 有符号但本轮未启用；不改变现有 end0/默认路由。
+drivers/net/ipvlan/ipvlan.ko,,本轮新增,CONFIG_IPVLAN=m,ipvlan.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IPVLAN=m，安装 ipvlan.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/macvlan.ko,,本轮新增,CONFIG_MACVLAN=m,macvlan.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MACVLAN=m，安装 macvlan.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/macvtap.ko,,明确暂缓,CONFIG_MACVTAP=n（隐藏/未出现）,无,none,通用网络/L2 辅助驱动，6.18 有符号但本轮未启用；不改变现有 end0/默认路由。
+drivers/net/netconsole.ko,,明确暂缓,CONFIG_NETCONSOLE=n（隐藏/未出现）,无,none,通用网络/L2 辅助驱动，6.18 有符号但本轮未启用；不改变现有 end0/默认路由。
+drivers/net/nlmon.ko,,明确暂缓,CONFIG_NLMON=n（隐藏/未出现）,无,none,通用网络/L2 辅助驱动，6.18 有符号但本轮未启用；不改变现有 end0/默认路由。
+drivers/net/phy/microchip.ko,,本轮新增,CONFIG_MICROCHIP_PHY=m,microchip.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MICROCHIP_PHY=m，安装 microchip.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/bsd_comp.ko,,本轮新增,CONFIG_PPP_BSDCOMP=m,bsd_comp.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPP_BSDCOMP=m，安装 bsd_comp.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/ppp_async.ko,,本轮新增,CONFIG_PPP_ASYNC=m,ppp_async.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPP_ASYNC=m，安装 ppp_async.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/ppp_deflate.ko,,本轮新增,CONFIG_PPP_DEFLATE=m,ppp_deflate.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPP_DEFLATE=m，安装 ppp_deflate.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/ppp_generic.ko,,本轮新增,CONFIG_PPP=m,ppp_generic.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPP=m，安装 ppp_generic.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/ppp_synctty.ko,,本轮新增,CONFIG_PPP_SYNC_TTY=m,ppp_synctty.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPP_SYNC_TTY=m，安装 ppp_synctty.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/pppoe.ko,,本轮新增,CONFIG_PPPOE=m,pppoe.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPPOE=m，安装 pppoe.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/ppp/pppolac.ko,,移除且无替代,6.18 无对应 CONFIG_*,无（PPPoE/PPTP 另有选项）,none,L2TP 的旧内核 PPPoLAC/PPPoPNS 实现已移除；现代做法是 PPPoE/PPP+userspace L2TP。本轮启用 PPPOE=m、PPP_ASYNC=m 等，但未启用 L2TP 用户态。
+drivers/net/ppp/pppopns.ko,,移除且无替代,6.18 无对应 CONFIG_*,无（PPPoE/PPTP 另有选项）,none,L2TP 的旧内核 PPPoLAC/PPPoPNS 实现已移除；现代做法是 PPPoE/PPP+userspace L2TP。本轮启用 PPPOE=m、PPP_ASYNC=m 等，但未启用 L2TP 用户态。
+drivers/net/ppp/pppox.ko,,本轮新增,CONFIG_PPPOE=m,pppox.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPPOE=m，安装 pppox.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/slip/slhc.ko,,本轮新增,CONFIG_SLHC=m,slhc.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SLHC=m，安装 slhc.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/team/team.ko,,本轮新增,CONFIG_NET_TEAM=m,team.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NET_TEAM=m，安装 team.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/tun.ko,drivers/net/tun.ko,保留,CONFIG_TUN=m,tun.ko,static:rockpis-check,GW1 已有同路径 tun.ko，GW2 的最终 CONFIG_TUN=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/net/usb/asix.ko,,本轮新增,CONFIG_USB_NET_AX8817X=m,asix.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_AX8817X=m，安装 asix.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/ax88179_178a.ko,,本轮新增,CONFIG_USB_NET_AX88179_178A=m,ax88179_178a.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_AX88179_178A=m，安装 ax88179_178a.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/catc.ko,,明确暂缓,CONFIG_USB_CATC=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/cdc_eem.ko,,本轮新增,CONFIG_USB_NET_CDC_EEM=m,cdc_eem.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_CDC_EEM=m，安装 cdc_eem.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/cdc_ether.ko,,本轮新增,CONFIG_USB_NET_CDCETHER=m,cdc_ether.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_CDCETHER=m，安装 cdc_ether.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/cdc_mbim.ko,,本轮新增,CONFIG_USB_NET_CDC_MBIM=m,cdc_mbim.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_CDC_MBIM=m，安装 cdc_mbim.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/cdc_ncm.ko,,本轮新增,CONFIG_USB_NET_CDC_NCM=m,cdc_ncm.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_CDC_NCM=m，安装 cdc_ncm.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/cdc_subset.ko,,明确暂缓,CONFIG_USB_NET_CDC_SUBSET_ENABLE=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/ch9200.ko,,明确暂缓,CONFIG_USB_NET_CH9200=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/cx82310_eth.ko,,明确暂缓,CONFIG_USB_NET_CX82310_ETH=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/dm9601.ko,,本轮新增,CONFIG_USB_NET_DM9601=m,dm9601.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_DM9601=m，安装 dm9601.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/gl620a.ko,,明确暂缓,CONFIG_USB_NET_GL620A=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/hso.ko,,明确暂缓,CONFIG_USB_HSO=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/huawei_cdc_ncm.ko,,本轮新增,CONFIG_USB_NET_HUAWEI_CDC_NCM=m,huawei_cdc_ncm.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_HUAWEI_CDC_NCM=m，安装 huawei_cdc_ncm.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/int51x1.ko,,明确暂缓,CONFIG_USB_NET_INT51X1=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/ipheth.ko,,明确暂缓,CONFIG_USB_IPHETH=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/kalmia.ko,,明确暂缓,CONFIG_USB_NET_KALMIA=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/kaweth.ko,,明确暂缓,CONFIG_USB_KAWETH=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/lan78xx.ko,,本轮新增,CONFIG_USB_LAN78XX=m,lan78xx.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_LAN78XX=m，安装 lan78xx.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/lg-vl600.ko,,明确暂缓,CONFIG_USB_VL600=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/mcs7830.ko,,明确暂缓,CONFIG_USB_NET_MCS7830=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/net1080.ko,,明确暂缓,CONFIG_USB_NET_NET1080=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/pegasus.ko,,明确暂缓,CONFIG_USB_PEGASUS=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/plusb.ko,,明确暂缓,CONFIG_USB_NET_PLUSB=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/qmi_wwan.ko,,本轮新增,CONFIG_USB_NET_QMI_WWAN=m,qmi_wwan.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_QMI_WWAN=m，安装 qmi_wwan.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/r8152.ko,,本轮新增,CONFIG_USB_RTL8152=m,r8152.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_RTL8152=m，安装 r8152.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/rndis_host.ko,,本轮新增,CONFIG_USB_NET_RNDIS_HOST=m,rndis_host.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_RNDIS_HOST=m，安装 rndis_host.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/rtl8150.ko,,本轮新增,CONFIG_USB_RTL8150=m,rtl8150.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_RTL8150=m，安装 rtl8150.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/sierra_net.ko,,明确暂缓,CONFIG_USB_SIERRA_NET=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/usb/smsc75xx.ko,,本轮新增,CONFIG_USB_NET_SMSC75XX=m,smsc75xx.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_SMSC75XX=m，安装 smsc75xx.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/smsc95xx.ko,,本轮新增,CONFIG_USB_NET_SMSC95XX=m,smsc95xx.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_SMSC95XX=m，安装 smsc95xx.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/sr9700.ko,,本轮新增,CONFIG_USB_NET_SR9700=m,sr9700.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_SR9700=m，安装 sr9700.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/sr9800.ko,,本轮新增,CONFIG_USB_NET_SR9800=m,sr9800.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_NET_SR9800=m，安装 sr9800.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/usbnet.ko,,本轮新增,CONFIG_USB_USBNET=m,usbnet.ko,manual:usb-net,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_USBNET=m，安装 usbnet.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/usb/zaurus.ko,,明确暂缓,CONFIG_USB_NET_ZAURUS=n（隐藏/未出现）,无,none,USB 网卡驱动，主机可接但不在本轮最高优先清单；GW2 已启用 usbnet/r8152/asix/ax88179/cdc_* 等主链路，该额外设备可后续单独启用。
+drivers/net/veth.ko,drivers/net/veth.ko,保留,CONFIG_VETH=m,veth.ko,static:rockpis-check,GW1 已有同路径 veth.ko，GW2 的最终 CONFIG_VETH=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/net/vxlan.ko,,本轮新增,CONFIG_VXLAN=m,vxlan.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_VXLAN=m，安装 vxlan.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/at76c50x-usb.ko,,明确暂缓,CONFIG_AT76C50X_USB=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/ath/ar5523/ar5523.ko,,移除且无替代,6.18 无对应 CONFIG_*,无,none,这些旧 USB Wi-Fi 驱动已从 6.18 删除（对应 Kconfig/Makefile 不存在）；无主线替代，也未启用 vendor 树。
+drivers/net/wireless/ath/ath.ko,,本轮新增,CONFIG_ATH_COMMON=m,ath.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ATH_COMMON=m，安装 ath.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/ath/ath10k/ath10k_core.ko,,不适配,CONFIG_ATH10K=n,无,none,ath10k 需要 PCIe 或特定 USB/SDIO 设备；V1.3 没有匹配硬件，不启用。
+drivers/net/wireless/ath/ath6kl/ath6kl_core.ko,,明确暂缓,CONFIG_ATH6KL=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/ath/ath6kl/ath6kl_usb.ko,,明确暂缓,CONFIG_ATH6KL_USB=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/ath/ath9k/ath9k.ko,,不适配,CONFIG_ATH9K=n,无,none,旧 ath9k.ko 是 PCI/PCIe 路径；V1.3 没有可用的 mini-PCIe 插槽/PCIe 总线。本轮只启用 USB 的 ATH9K_HTC=m，不把它算作 PCI ath9k 的恢复。
+drivers/net/wireless/ath/ath9k/ath9k_common.ko,,本轮新增,CONFIG_ATH9K_COMMON=m,ath9k_common.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ATH9K_COMMON=m，安装 ath9k_common.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/ath/ath9k/ath9k_hw.ko,,本轮新增,CONFIG_ATH9K_HW=m,ath9k_hw.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ATH9K_HW=m，安装 ath9k_hw.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/ath/wcn36xx/wcn36xx.ko,,不适配,CONFIG_WCN36XX=n,无,none,wcn36xx 面向集成在 Qualcomm SoC 内的 WCN 无线；RK3308 不是该平台，不适配。
+drivers/net/wireless/b43/b43.ko,,明确暂缓,CONFIG_B43=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/hostap/hostap.ko,,移除且无替代,6.18 无对应 CONFIG_*,无,none,这些旧 USB Wi-Fi 驱动已从 6.18 删除（对应 Kconfig/Makefile 不存在）；无主线替代，也未启用 vendor 树。
+drivers/net/wireless/libertas/libertas.ko,,明确暂缓,CONFIG_LIBERTAS=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/libertas/usb8xxx.ko,,明确暂缓,CONFIG_LIBERTAS_USB=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/libertas_tf/libertas_tf.ko,,明确暂缓,CONFIG_LIBERTAS_THINFIRM=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/mediatek/mt7601u/mt7601u.ko,,本轮新增,CONFIG_MT7601U=m,mt7601u.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_MT7601U=m，安装 mt7601u.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/mwifiex/mwifiex.ko,,明确暂缓,CONFIG_MWIFIEX=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/mwifiex/mwifiex_usb.ko,,明确暂缓,CONFIG_MWIFIEX_USB=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/realtek/rtl818x/rtl8187/rtl8187.ko,,明确暂缓,CONFIG_RTL8187=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/realtek/rtl8xxxu/rtl8xxxu.ko,,本轮新增,CONFIG_RTL8XXXU=m,rtl8xxxu.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RTL8XXXU=m，安装 rtl8xxxu.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/realtek/rtlwifi/rtl8192c/rtl8192c-common.ko,,本轮新增,CONFIG_RTL8192C_COMMON=m,rtl8192c-common.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RTL8192C_COMMON=m，安装 rtl8192c-common.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/realtek/rtlwifi/rtl8192cu/rtl8192cu.ko,,本轮新增,CONFIG_RTL8192CU=m,rtl8192cu.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RTL8192CU=m，安装 rtl8192cu.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/realtek/rtlwifi/rtl_usb.ko,,本轮新增,CONFIG_RTLWIFI_USB=m,rtl_usb.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RTLWIFI_USB=m，安装 rtl_usb.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/realtek/rtlwifi/rtlwifi.ko,,本轮新增,CONFIG_RTLWIFI=m,rtlwifi.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RTLWIFI=m，安装 rtlwifi.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/rndis_wlan.ko,,移除且无替代,6.18 无对应 CONFIG_*,无,none,这些旧 USB Wi-Fi 驱动已从 6.18 删除（对应 Kconfig/Makefile 不存在）；无主线替代，也未启用 vendor 树。
+drivers/net/wireless/rockchip_wlan/rkwifi/bcmdhd/bcmdhd.ko,,不适配,CONFIG_BRCMFMAC 未在本板启用,无（bcmdhd 为 vendor 树）,none,bcmdhd 是 Broadcom SDIO Wi-Fi 的 Rockchip 私有驱动；V1.3 板载 SDIO 无线是 RTL8723DS，由 rtw88 驱动。没有对应的 Broadcom SDIO 模组证据，不并入 6.18。
+drivers/net/wireless/rockchip_wlan/rtl8188eu/8188eu.ko,,改名或合并,CONFIG_RTL8XXXU=m（RTL8XXXU_UNTESTED=n）,rtl8xxxu.ko,manual:usb-wlan,原厂外置 vendor 驱动由主线 rtl8xxxu 覆盖（8188eu/8188fu/8723bu 设备表在 UNTESTED 之外）；GW2 启用 RTL8XXXU=m，但把 RTL8XXXU_UNTESTED 保持 n，避免与 rtl8192cu 争抢同一批 8192C ID。未逐 ID 实测。
+drivers/net/wireless/rockchip_wlan/rtl8188fu/8188fu.ko,,改名或合并,CONFIG_RTL8XXXU=m（RTL8XXXU_UNTESTED=n）,rtl8xxxu.ko,manual:usb-wlan,原厂外置 vendor 驱动由主线 rtl8xxxu 覆盖（8188eu/8188fu/8723bu 设备表在 UNTESTED 之外）；GW2 启用 RTL8XXXU=m，但把 RTL8XXXU_UNTESTED 保持 n，避免与 rtl8192cu 争抢同一批 8192C ID。未逐 ID 实测。
+drivers/net/wireless/rockchip_wlan/rtl8723bu/8723bu.ko,,改名或合并,CONFIG_RTL8XXXU=m（RTL8XXXU_UNTESTED=n）,rtl8xxxu.ko,manual:usb-wlan,原厂外置 vendor 驱动由主线 rtl8xxxu 覆盖（8188eu/8188fu/8723bu 设备表在 UNTESTED 之外）；GW2 启用 RTL8XXXU=m，但把 RTL8XXXU_UNTESTED 保持 n，避免与 rtl8192cu 争抢同一批 8192C ID。未逐 ID 实测。
+drivers/net/wireless/rockchip_wlan/rtl8723ds/rtl8723ds.ko,,改名或合并,CONFIG_RTW88_8723DS=m,rtw88_8723ds.ko,manual:onboard-wlan,原厂 Rockchip 私有 SDIO 驱动；GW1 起板载 RTL8723DS 由主线 rtw88 的 rtw88_8723ds.ko 提供，GW2 保留 RTW88_8723DS=m，不回到 vendor 树。
+drivers/net/wireless/rt2x00/rt2500usb.ko,,明确暂缓,CONFIG_RT2500USB=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/rt2x00/rt2800lib.ko,,本轮新增,CONFIG_RT2800_LIB=m,rt2800lib.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RT2800_LIB=m，安装 rt2800lib.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/rt2x00/rt2800usb.ko,,本轮新增,CONFIG_RT2800USB=m,rt2800usb.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RT2800USB=m，安装 rt2800usb.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/rt2x00/rt2x00lib.ko,,本轮新增,CONFIG_RT2X00_LIB=m,rt2x00lib.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RT2X00_LIB=m，安装 rt2x00lib.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/rt2x00/rt2x00usb.ko,,本轮新增,CONFIG_RT2X00_LIB_USB=m,rt2x00usb.ko,manual:usb-wlan,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RT2X00_LIB_USB=m，安装 rt2x00usb.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/net/wireless/rt2x00/rt73usb.ko,,明确暂缓,CONFIG_RT73USB=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/net/wireless/zd1201.ko,,移除且无替代,6.18 无对应 CONFIG_*,无,none,这些旧 USB Wi-Fi 驱动已从 6.18 删除（对应 Kconfig/Makefile 不存在）；无主线替代，也未启用 vendor 树。
+drivers/net/wireless/zd1211rw/zd1211rw.ko,,明确暂缓,CONFIG_ZD1211RW=n（隐藏/未出现）,无,none,无线驱动符号在 6.18 存在但未启用；本轮只加入 rtl8xxxu、rtl8192cu、rt2x00/rt2800usb、mt7601u、ath9k_htc，板载 SDIO 仍由 rtw88 驱动。
+drivers/pps/clients/pps-gpio.ko,,本轮新增,CONFIG_PPS_CLIENT_GPIO=m,pps-gpio.ko,manual:peripherals,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PPS_CLIENT_GPIO=m，安装 pps-gpio.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/pps/clients/pps-ktimer.ko,,明确暂缓,CONFIG_PPS_CLIENT_KTIMER=n（隐藏/未出现）,无,none,可选 02 已启用 PPS_CLIENT_GPIO/LDISC；测试性的 pps-ktimer 不启用。
+drivers/scsi/iscsi_boot_sysfs.ko,,明确暂缓,CONFIG_ISCSI_BOOT_SYSFS=n（隐藏/未出现）,无,none,iSCSI 主路径已启用（ISCSI_TCP=m、SCSI_ISCSI_ATTRS=m）；旧 iSCSI boot sysfs 在本轮不启用。
+drivers/scsi/iscsi_tcp.ko,,本轮新增,CONFIG_ISCSI_TCP=m,iscsi_tcp.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ISCSI_TCP=m，安装 iscsi_tcp.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/scsi/libiscsi.ko,,本轮新增,CONFIG_ISCSI_TCP=m,libiscsi.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ISCSI_TCP=m，安装 libiscsi.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/scsi/libiscsi_tcp.ko,,本轮新增,CONFIG_ISCSI_TCP=m,libiscsi_tcp.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_ISCSI_TCP=m，安装 libiscsi_tcp.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/scsi/scsi_transport_iscsi.ko,,本轮新增,CONFIG_SCSI_ISCSI_ATTRS=m,scsi_transport_iscsi.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SCSI_ISCSI_ATTRS=m，安装 scsi_transport_iscsi.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/ssb/ssb.ko,,不适配,CONFIG_BCMA=n; CONFIG_SSB=n,无,none,BCMA/SSB 是 Broadcom 的 SoC/总线核心，RK3308 板不使用；没有对应总线或 Wi-Fi 模组。
+drivers/staging/fbtft/fb_agm1264k-fl.ko,,明确暂缓,CONFIG_FB_TFT_AGM1264K_FL=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_bd663474.ko,,明确暂缓,CONFIG_FB_TFT_BD663474=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_hx8340bn.ko,,明确暂缓,CONFIG_FB_TFT_HX8340BN=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_hx8347d.ko,,明确暂缓,CONFIG_FB_TFT_HX8347D=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_hx8353d.ko,,明确暂缓,CONFIG_FB_TFT_HX8353D=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_hx8357d.ko,,明确暂缓,CONFIG_FB_TFT_HX8357D=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9163.ko,,明确暂缓,CONFIG_FB_TFT_ILI9163=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9320.ko,,明确暂缓,CONFIG_FB_TFT_ILI9320=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9325.ko,,明确暂缓,CONFIG_FB_TFT_ILI9325=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9340.ko,,明确暂缓,CONFIG_FB_TFT_ILI9340=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9341.ko,,明确暂缓,CONFIG_FB_TFT_ILI9341=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9481.ko,,明确暂缓,CONFIG_FB_TFT_ILI9481=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ili9486.ko,,明确暂缓,CONFIG_FB_TFT_ILI9486=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_pcd8544.ko,,明确暂缓,CONFIG_FB_TFT_PCD8544=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ra8875.ko,,明确暂缓,CONFIG_FB_TFT_RA8875=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_s6d02a1.ko,,明确暂缓,CONFIG_FB_TFT_S6D02A1=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_s6d1121.ko,,明确暂缓,CONFIG_FB_TFT_S6D1121=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ssd1289.ko,,明确暂缓,CONFIG_FB_TFT_SSD1289=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ssd1306.ko,,改名或合并,CONFIG_DRM=m; CONFIG_DRM_SSD130X=m; CONFIG_DRM_SSD130X_I2C=m; CONFIG_DRM_SSD130X_SPI=m,drm.ko / ssd130x*.ko,manual:display,可选 07 采用主线 DRM SSD130X 驱动（I2C/SPI）而非旧 staging fbtft fb_ssd1306；不启用 FB/FBDEV 模拟/控制台。
+drivers/staging/fbtft/fb_ssd1331.ko,,明确暂缓,CONFIG_FB_TFT_SSD1331=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_ssd1351.ko,,明确暂缓,CONFIG_FB_TFT_SSD1351=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_st7735r.ko,,明确暂缓,CONFIG_FB_TFT_ST7735R=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_st7789v.ko,,明确暂缓,CONFIG_FB_TFT_ST7789V=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_tinylcd.ko,,明确暂缓,CONFIG_FB_TFT_TINYLCD=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_tls8204.ko,,明确暂缓,CONFIG_FB_TFT_TLS8204=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_uc1611.ko,,明确暂缓,CONFIG_FB_TFT_UC1611=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_uc1701.ko,,明确暂缓,CONFIG_FB_TFT_UC1701=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_upd161704.ko,,明确暂缓,CONFIG_FB_TFT_UPD161704=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/staging/fbtft/fb_watterott.ko,,移除且无替代,无对应 6.18 CONFIG_* 符号,无,none,6.18 Kconfig/Makefile 未找到对应符号/对象；属于上游已移除或旧 BSP 私有代码，不构建旧 .ko。
+drivers/staging/fbtft/fbtft.ko,,明确暂缓,CONFIG_FB_TFT=n（隐藏/未出现）,无,none,staging fbtft 旧显示驱动；可选 07 选择主线 DRM SSD130X，未启用旧 FB_TFT 组。
+drivers/switch/switch_class.ko,,移除且无替代,6.18 无 drivers/switch 子系统,无,none,旧 Android 风格的 drivers/switch class 已从 6.18 删除；现代 extcon 是不同接口，不能直接搬旧模块。
+drivers/switch/switch_gpio.ko,,移除且无替代,6.18 无 drivers/switch 子系统,无,none,旧 Android 风格的 drivers/switch class 已从 6.18 删除；现代 extcon 是不同接口，不能直接搬旧模块。
+drivers/usb/class/cdc-acm.ko,drivers/usb/class/cdc-acm.ko,保留,CONFIG_USB_ACM=m,cdc-acm.ko,static:rockpis-check,GW1 已有同路径 cdc-acm.ko，GW2 的最终 CONFIG_USB_ACM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/class/cdc-wdm.ko,,本轮新增,CONFIG_USB_WDM=m,cdc-wdm.ko,manual:usb-serial,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_WDM=m，安装 cdc-wdm.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/gadget/function/u_audio.ko,drivers/usb/gadget/function/u_audio.ko,保留,CONFIG_USB_U_AUDIO=m,u_audio.ko,static:rockpis-check,GW1 已有同路径 u_audio.ko，GW2 的最终 CONFIG_USB_U_AUDIO=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/u_ether.ko,drivers/usb/gadget/function/u_ether.ko,保留,CONFIG_USB_U_ETHER=m,u_ether.ko,static:rockpis-check,GW1 已有同路径 u_ether.ko，GW2 的最终 CONFIG_USB_U_ETHER=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/u_serial.ko,drivers/usb/gadget/function/u_serial.ko,保留,CONFIG_USB_U_SERIAL=m,u_serial.ko,static:rockpis-check,GW1 已有同路径 u_serial.ko，GW2 的最终 CONFIG_USB_U_SERIAL=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_acm.ko,drivers/usb/gadget/function/usb_f_acm.ko,保留,CONFIG_USB_F_ACM=m,usb_f_acm.ko,static:rockpis-check,GW1 已有同路径 usb_f_acm.ko，GW2 的最终 CONFIG_USB_F_ACM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_ecm.ko,drivers/usb/gadget/function/usb_f_ecm.ko,保留,CONFIG_USB_F_ECM=m,usb_f_ecm.ko,static:rockpis-check,GW1 已有同路径 usb_f_ecm.ko，GW2 的最终 CONFIG_USB_F_ECM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_ecm_subset.ko,,明确暂缓,CONFIG_USB_F_SUBSET=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/function/usb_f_fs.ko,drivers/usb/gadget/function/usb_f_fs.ko,保留,CONFIG_USB_F_FS=m,usb_f_fs.ko,static:rockpis-check,GW1 已有同路径 usb_f_fs.ko，GW2 的最终 CONFIG_USB_F_FS=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_hid.ko,drivers/usb/gadget/function/usb_f_hid.ko,保留,CONFIG_USB_F_HID=m,usb_f_hid.ko,static:rockpis-check,GW1 已有同路径 usb_f_hid.ko，GW2 的最终 CONFIG_USB_F_HID=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_mass_storage.ko,drivers/usb/gadget/function/usb_f_mass_storage.ko,保留,CONFIG_USB_F_MASS_STORAGE=m,usb_f_mass_storage.ko,static:rockpis-check,GW1 已有同路径 usb_f_mass_storage.ko，GW2 的最终 CONFIG_USB_F_MASS_STORAGE=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_midi.ko,drivers/usb/gadget/function/usb_f_midi.ko,保留,CONFIG_USB_F_MIDI=m,usb_f_midi.ko,static:rockpis-check,GW1 已有同路径 usb_f_midi.ko，GW2 的最终 CONFIG_USB_F_MIDI=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_ncm.ko,drivers/usb/gadget/function/usb_f_ncm.ko,保留,CONFIG_USB_F_NCM=m,usb_f_ncm.ko,static:rockpis-check,GW1 已有同路径 usb_f_ncm.ko，GW2 的最终 CONFIG_USB_F_NCM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_obex.ko,,明确暂缓,CONFIG_USB_F_OBEX=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/function/usb_f_printer.ko,,明确暂缓,CONFIG_USB_F_PRINTER=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/function/usb_f_rndis.ko,drivers/usb/gadget/function/usb_f_rndis.ko,保留,CONFIG_USB_F_RNDIS=m,usb_f_rndis.ko,static:rockpis-check,GW1 已有同路径 usb_f_rndis.ko，GW2 的最终 CONFIG_USB_F_RNDIS=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_serial.ko,drivers/usb/gadget/function/usb_f_serial.ko,保留,CONFIG_USB_F_SERIAL=m,usb_f_serial.ko,static:rockpis-check,GW1 已有同路径 usb_f_serial.ko，GW2 的最终 CONFIG_USB_F_SERIAL=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_uac1.ko,drivers/usb/gadget/function/usb_f_uac1.ko,保留,CONFIG_USB_F_UAC1=m,usb_f_uac1.ko,static:rockpis-check,GW1 已有同路径 usb_f_uac1.ko，GW2 的最终 CONFIG_USB_F_UAC1=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/gadget/function/usb_f_uvc.ko,,明确暂缓,CONFIG_USB_F_UVC=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_audio.ko,,明确暂缓,CONFIG_USB_AUDIO=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_cdc.ko,,明确暂缓,CONFIG_USB_CDC_COMPOSITE=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_dbgp.ko,,明确暂缓,CONFIG_USB_G_DBGP=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_ether.ko,,明确暂缓,CONFIG_USB_ETH=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_ffs.ko,,明确暂缓,CONFIG_USB_FUNCTIONFS=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_hid.ko,,明确暂缓,CONFIG_USB_G_HID=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_mass_storage.ko,,明确暂缓,CONFIG_USB_MASS_STORAGE=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_midi.ko,,明确暂缓,CONFIG_USB_MIDI_GADGET=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_multi.ko,,明确暂缓,CONFIG_USB_G_MULTI=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_ncm.ko,,明确暂缓,CONFIG_USB_G_NCM=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_printer.ko,,明确暂缓,CONFIG_USB_G_PRINTER=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_serial.ko,,明确暂缓,CONFIG_USB_G_SERIAL=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/g_webcam.ko,,明确暂缓,CONFIG_USB_G_WEBCAM=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/legacy/gadgetfs.ko,,明确暂缓,CONFIG_USB_GADGETFS=n（隐藏/未出现）,无,none,USB Gadget 默认关闭；GW2 保留 GW1 的 configfs 功能模块，但未启用此 legacy/额外 gadget 或可选 UVC gadget。
+drivers/usb/gadget/libcomposite.ko,drivers/usb/gadget/libcomposite.ko,保留,CONFIG_USB_LIBCOMPOSITE=m,libcomposite.ko,static:rockpis-check,GW1 已有同路径 libcomposite.ko，GW2 的最终 CONFIG_USB_LIBCOMPOSITE=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/misc/ezusb.ko,,明确暂缓,CONFIG_USB_EZUSB_FX2=n（隐藏/未出现）,无,none,USB 辅助驱动，6.18 有符号但未启用；不影响现有 USB 控制器/存储/串口路径。
+drivers/usb/serial/aircable.ko,,明确暂缓,CONFIG_USB_SERIAL_AIRCABLE=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ark3116.ko,,明确暂缓,CONFIG_USB_SERIAL_ARK3116=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/belkin_sa.ko,,明确暂缓,CONFIG_USB_SERIAL_BELKIN=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ch341.ko,drivers/usb/serial/ch341.ko,保留,CONFIG_USB_SERIAL_CH341=m,ch341.ko,static:rockpis-check,GW1 已有同路径 ch341.ko，GW2 的最终 CONFIG_USB_SERIAL_CH341=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/serial/cp210x.ko,drivers/usb/serial/cp210x.ko,保留,CONFIG_USB_SERIAL_CP210X=m,cp210x.ko,static:rockpis-check,GW1 已有同路径 cp210x.ko，GW2 的最终 CONFIG_USB_SERIAL_CP210X=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/serial/cyberjack.ko,,明确暂缓,CONFIG_USB_SERIAL_CYBERJACK=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/cypress_m8.ko,,明确暂缓,CONFIG_USB_SERIAL_CYPRESS_M8=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/digi_acceleport.ko,,明确暂缓,CONFIG_USB_SERIAL_DIGI_ACCELEPORT=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/empeg.ko,,明确暂缓,CONFIG_USB_SERIAL_EMPEG=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/f81232.ko,,明确暂缓,CONFIG_USB_SERIAL_F81232=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ftdi_sio.ko,drivers/usb/serial/ftdi_sio.ko,保留,CONFIG_USB_SERIAL_FTDI_SIO=m,ftdi_sio.ko,static:rockpis-check,GW1 已有同路径 ftdi_sio.ko，GW2 的最终 CONFIG_USB_SERIAL_FTDI_SIO=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/serial/garmin_gps.ko,,明确暂缓,CONFIG_USB_SERIAL_GARMIN=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/io_edgeport.ko,,明确暂缓,CONFIG_USB_SERIAL_EDGEPORT=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/io_ti.ko,,明确暂缓,CONFIG_USB_SERIAL_EDGEPORT_TI=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ipaq.ko,,明确暂缓,CONFIG_USB_SERIAL_IPAQ=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ipw.ko,,明确暂缓,CONFIG_USB_SERIAL_IPW=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ir-usb.ko,,明确暂缓,CONFIG_USB_SERIAL_IR=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/iuu_phoenix.ko,,明确暂缓,CONFIG_USB_SERIAL_IUU=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/keyspan.ko,,明确暂缓,CONFIG_USB_SERIAL_KEYSPAN=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/keyspan_pda.ko,,明确暂缓,CONFIG_USB_SERIAL_KEYSPAN_PDA=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/kl5kusb105.ko,,明确暂缓,CONFIG_USB_SERIAL_KLSI=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/kobil_sct.ko,,明确暂缓,CONFIG_USB_SERIAL_KOBIL_SCT=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/mct_u232.ko,,明确暂缓,CONFIG_USB_SERIAL_MCT_U232=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/metro-usb.ko,,明确暂缓,CONFIG_USB_SERIAL_METRO=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/mos7720.ko,,明确暂缓,CONFIG_USB_SERIAL_MOS7720=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/mos7840.ko,,明确暂缓,CONFIG_USB_SERIAL_MOS7840=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/mxuport.ko,,明确暂缓,CONFIG_USB_SERIAL_MXUPORT=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/navman.ko,,明确暂缓,CONFIG_USB_SERIAL_NAVMAN=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/omninet.ko,,明确暂缓,CONFIG_USB_SERIAL_OMNINET=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/opticon.ko,,明确暂缓,CONFIG_USB_SERIAL_OPTICON=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/option.ko,,本轮新增,CONFIG_USB_SERIAL_OPTION=m,option.ko,manual:usb-serial,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_SERIAL_OPTION=m，安装 option.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/serial/oti6858.ko,,明确暂缓,CONFIG_USB_SERIAL_OTI6858=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/pl2303.ko,drivers/usb/serial/pl2303.ko,保留,CONFIG_USB_SERIAL_PL2303=m,pl2303.ko,static:rockpis-check,GW1 已有同路径 pl2303.ko，GW2 的最终 CONFIG_USB_SERIAL_PL2303=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/serial/qcaux.ko,,明确暂缓,CONFIG_USB_SERIAL_QCAUX=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/qcserial.ko,,本轮新增,CONFIG_USB_SERIAL_QUALCOMM=m,qcserial.ko,manual:usb-serial,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_SERIAL_QUALCOMM=m，安装 qcserial.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/serial/quatech2.ko,,明确暂缓,CONFIG_USB_SERIAL_QT2=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/safe_serial.ko,,明确暂缓,CONFIG_USB_SERIAL_SAFE=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/sierra.ko,,本轮新增,CONFIG_USB_SERIAL_SIERRAWIRELESS=m,sierra.ko,manual:usb-serial,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_SERIAL_SIERRAWIRELESS=m，安装 sierra.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/serial/spcp8x5.ko,,明确暂缓,CONFIG_USB_SERIAL_SPCP8X5=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ssu100.ko,,明确暂缓,CONFIG_USB_SERIAL_SSU100=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/symbolserial.ko,,明确暂缓,CONFIG_USB_SERIAL_SYMBOL=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/ti_usb_3410_5052.ko,,明确暂缓,CONFIG_USB_SERIAL_TI=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/usb-serial-simple.ko,,本轮新增,CONFIG_USB_SERIAL_SIMPLE=m,usb-serial-simple.ko,manual:usb-serial,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_SERIAL_SIMPLE=m，安装 usb-serial-simple.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/serial/usb_debug.ko,,明确暂缓,CONFIG_USB_SERIAL_DEBUG=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/usb_wwan.ko,,本轮新增,CONFIG_USB_SERIAL_WWAN=m,usb_wwan.ko,manual:usb-serial,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_SERIAL_WWAN=m，安装 usb_wwan.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/serial/usbserial.ko,drivers/usb/serial/usbserial.ko,保留,CONFIG_USB_SERIAL=m,usbserial.ko,static:rockpis-check,GW1 已有同路径 usbserial.ko，GW2 的最终 CONFIG_USB_SERIAL=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/serial/visor.ko,,明确暂缓,CONFIG_USB_SERIAL_VISOR=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/whiteheat.ko,,明确暂缓,CONFIG_USB_SERIAL_WHITEHEAT=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/wishbone-serial.ko,,明确暂缓,CONFIG_USB_SERIAL_WISHBONE=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/serial/xsens_mt.ko,,明确暂缓,CONFIG_USB_SERIAL_XSENS_MT=n（隐藏/未出现）,无,none,USB 串口厂商驱动，6.18 可编译但本轮不启用；已保留 CP210x/CH341/FTDI/PL2303 并新增 option/qcserial/sierra/simple。
+drivers/usb/storage/uas.ko,,本轮新增,CONFIG_USB_UAS=m,uas.ko,manual:usb-storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_UAS=m，安装 uas.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/storage/ums-alauda.ko,,明确暂缓,CONFIG_USB_STORAGE_ALAUDA=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-cypress.ko,,明确暂缓,CONFIG_USB_STORAGE_CYPRESS_ATACB=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-datafab.ko,,明确暂缓,CONFIG_USB_STORAGE_DATAFAB=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-eneub6250.ko,,明确暂缓,CONFIG_USB_STORAGE_ENE_UB6250=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-freecom.ko,,明确暂缓,CONFIG_USB_STORAGE_FREECOM=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-isd200.ko,,明确暂缓,CONFIG_USB_STORAGE_ISD200=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-jumpshot.ko,,明确暂缓,CONFIG_USB_STORAGE_JUMPSHOT=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-karma.ko,,明确暂缓,CONFIG_USB_STORAGE_KARMA=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-onetouch.ko,,明确暂缓,CONFIG_USB_STORAGE_ONETOUCH=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-realtek.ko,,本轮新增,CONFIG_USB_STORAGE_REALTEK=m,ums-realtek.ko,manual:usb-storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_USB_STORAGE_REALTEK=m，安装 ums-realtek.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+drivers/usb/storage/ums-sddr09.ko,,明确暂缓,CONFIG_USB_STORAGE_SDDR09=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-sddr55.ko,,明确暂缓,CONFIG_USB_STORAGE_SDDR55=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/ums-usbat.ko,,明确暂缓,CONFIG_USB_STORAGE_USBAT=n（隐藏/未出现）,无,none,旧专用 USB 存储协议桥驱动，6.18 仍有符号但未启用；本轮保留 usb-storage，并新增 UAS 与 Realtek 读卡器。这些怪异旧桥可能攻击面更大且无对应硬件。
+drivers/usb/storage/usb-storage.ko,drivers/usb/storage/usb-storage.ko,保留,CONFIG_USB_STORAGE=m,usb-storage.ko,static:rockpis-check,GW1 已有同路径 usb-storage.ko，GW2 的最终 CONFIG_USB_STORAGE=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/usbip/usbip-core.ko,drivers/usb/usbip/usbip-core.ko,保留,CONFIG_USBIP_CORE=m,usbip-core.ko,static:rockpis-check,GW1 已有同路径 usbip-core.ko，GW2 的最终 CONFIG_USBIP_CORE=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/usbip/usbip-host.ko,drivers/usb/usbip/usbip-host.ko,保留,CONFIG_USBIP_HOST=m,usbip-host.ko,static:rockpis-check,GW1 已有同路径 usbip-host.ko，GW2 的最终 CONFIG_USBIP_HOST=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/usb/usbip/vhci-hcd.ko,drivers/usb/usbip/vhci-hcd.ko,保留,CONFIG_USBIP_VHCI_HCD=m,vhci-hcd.ko,static:rockpis-check,GW1 已有同路径 vhci-hcd.ko，GW2 的最终 CONFIG_USBIP_VHCI_HCD=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/w1/masters/ds2482.ko,,明确暂缓,CONFIG_W1_MASTER_DS2482=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/masters/ds2490.ko,,明确暂缓,CONFIG_W1_MASTER_DS2490=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/masters/w1-gpio.ko,drivers/w1/masters/w1-gpio.ko,保留,CONFIG_W1_MASTER_GPIO=m,w1-gpio.ko,static:rockpis-check,GW1 已有同路径 w1-gpio.ko，GW2 的最终 CONFIG_W1_MASTER_GPIO=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/w1/slaves/w1_bq27000.ko,,移除且无替代,6.18 无对应 CONFIG_*,无,none,电池电量计 w1_bq27000/w1_ds2760 已从 6.18 删除；板载 1-Wire 仍保留 W1=m、w1-gpio 与 w1_therm，电池芯片不在本轮。
+drivers/w1/slaves/w1_ds2406.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2406=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2408.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2408=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2413.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2413=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2423.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2423=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2431.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2431=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2433.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2433=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2760.ko,,移除且无替代,6.18 无对应 CONFIG_*,无,none,电池电量计 w1_bq27000/w1_ds2760 已从 6.18 删除；板载 1-Wire 仍保留 W1=m、w1-gpio 与 w1_therm，电池芯片不在本轮。
+drivers/w1/slaves/w1_ds2780.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2780=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds2781.ko,,明确暂缓,CONFIG_W1_SLAVE_DS2781=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_ds28e04.ko,,明确暂缓,CONFIG_W1_SLAVE_DS28E04=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_smem.ko,,明确暂缓,CONFIG_W1_SLAVE_SMEM=n（隐藏/未出现）,无,none,1-Wire 主机/从设备驱动，6.18 有符号但未启用；GW2 保留 W1=m、w1-gpio、w1_therm。
+drivers/w1/slaves/w1_therm.ko,drivers/w1/slaves/w1_therm.ko,保留,CONFIG_W1_SLAVE_THERM=m,w1_therm.ko,static:rockpis-check,GW1 已有同路径 w1_therm.ko，GW2 的最终 CONFIG_W1_SLAVE_THERM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+drivers/w1/wire.ko,drivers/w1/wire.ko,保留,CONFIG_W1=m,wire.ko,static:rockpis-check,GW1 已有同路径 wire.ko，GW2 的最终 CONFIG_W1=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+fs/binfmt_misc.ko,,明确暂缓,CONFIG_BINFMT_MISC=n（隐藏/未出现）,无,none,文件系统辅助/可选功能，6.18 有符号但本轮未启用；GW2 已启用 exFAT/NTFS3/F2FS/Btrfs/FUSE/SquashFS/NFS/CIFS 主路径。
+fs/btrfs/btrfs.ko,,本轮新增,CONFIG_BTRFS_FS=m,btrfs.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_BTRFS_FS=m，安装 btrfs.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/cifs/cifs.ko,,本轮新增,CONFIG_CIFS=m,cifs.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_CIFS=m，安装 cifs.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/fscache/fscache.ko,,改名或合并,CONFIG_NETFS_SUPPORT=m,netfs.ko,manual:storage,旧 fscache.ko 已被 netfs 取代；GW2 的 NFS/CIFS 选择 NETFS_SUPPORT=m，没有 fscache 符号/模块。
+fs/lockd/lockd.ko,,本轮新增,CONFIG_LOCKD=m,lockd.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_LOCKD=m，安装 lockd.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs/blocklayout/blocklayoutdriver.ko,,本轮新增,CONFIG_PNFS_BLOCK=m,blocklayoutdriver.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PNFS_BLOCK=m，安装 blocklayoutdriver.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs/filelayout/nfs_layout_nfsv41_files.ko,,本轮新增,CONFIG_PNFS_FILE_LAYOUT=m,nfs_layout_nfsv41_files.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PNFS_FILE_LAYOUT=m，安装 nfs_layout_nfsv41_files.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs/flexfilelayout/nfs_layout_flexfiles.ko,,本轮新增,CONFIG_PNFS_FLEXFILE_LAYOUT=m,nfs_layout_flexfiles.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_PNFS_FLEXFILE_LAYOUT=m，安装 nfs_layout_flexfiles.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs/nfs.ko,,本轮新增,CONFIG_NFS_FS=m,nfs.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFS_FS=m，安装 nfs.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs/nfsv2.ko,,明确暂缓,CONFIG_NFS_V2=n（隐藏/未出现）,无,none,文件系统辅助/可选功能，6.18 有符号但本轮未启用；GW2 已启用 exFAT/NTFS3/F2FS/Btrfs/FUSE/SquashFS/NFS/CIFS 主路径。
+fs/nfs/nfsv3.ko,,本轮新增,CONFIG_NFS_V3=m,nfsv3.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFS_V3=m，安装 nfsv3.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs/nfsv4.ko,,本轮新增,CONFIG_NFS_V4=m,nfsv4.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFS_V4=m，安装 nfsv4.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs_common/grace.ko,,本轮新增,CONFIG_GRACE_PERIOD=m,grace.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_GRACE_PERIOD=m，安装 grace.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+fs/nfs_common/nfs_acl.ko,,明确暂缓,CONFIG_NFS_ACL_SUPPORT=n（隐藏/未出现）,无,none,文件系统辅助/可选功能，6.18 有符号但本轮未启用；GW2 已启用 exFAT/NTFS3/F2FS/Btrfs/FUSE/SquashFS/NFS/CIFS 主路径。
+fs/nfsd/nfsd.ko,,明确暂缓,CONFIG_NFSD=n（隐藏/未出现）,无,none,文件系统辅助/可选功能，6.18 有符号但本轮未启用；GW2 已启用 exFAT/NTFS3/F2FS/Btrfs/FUSE/SquashFS/NFS/CIFS 主路径。
+fs/ntfs/ntfs.ko,,改名或合并,CONFIG_NTFS3_FS=m,ntfs3.ko,active:driver-test --storage,旧内核只读 NTFS 驱动已从 6.18 删除，由读写 NTFS3 取代；GW2 启用 NTFS3_FS=m，未启用 NTFS_FS。
+fs/overlayfs/overlay.ko,fs/overlayfs/overlay.ko,保留,CONFIG_OVERLAY_FS=m,overlay.ko,static:rockpis-check,GW1 已有同路径 overlay.ko，GW2 的最终 CONFIG_OVERLAY_FS=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+lib/crc-ccitt.ko,,本轮新增,CONFIG_CRC_CCITT=m,crc-ccitt.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_CRC_CCITT=m，安装 crc-ccitt.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+lib/lru_cache.ko,,明确暂缓,CONFIG_LRU_CACHE=n（隐藏/未出现）,无,none,内核库/辅助对象，6.18 有符号但本轮未启用。
+lib/lz4/lz4_compress.ko,,已内建,CONFIG_LZ4_COMPRESS=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_LZ4_COMPRESS=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+lib/lzo/lzo_compress.ko,,本轮新增,CONFIG_LZO_COMPRESS=m,lzo_compress.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_LZO_COMPRESS=m，安装 lzo_compress.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+lib/oid_registry.ko,,已内建,CONFIG_OID_REGISTRY=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_OID_REGISTRY=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+lib/raid6/raid6_pq.ko,,本轮新增,CONFIG_RAID6_PQ=m,raid6_pq.ko,static:rockpis-check,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RAID6_PQ=m，安装 raid6_pq.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+lib/ts_bm.ko,lib/ts_bm.ko,保留,CONFIG_TEXTSEARCH_BM=m,ts_bm.ko,static:rockpis-check,GW1 已有同路径 ts_bm.ko，GW2 的最终 CONFIG_TEXTSEARCH_BM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+lib/ts_fsm.ko,lib/ts_fsm.ko,保留,CONFIG_TEXTSEARCH_FSM=m,ts_fsm.ko,static:rockpis-check,GW1 已有同路径 ts_fsm.ko，GW2 的最终 CONFIG_TEXTSEARCH_FSM=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+lib/ts_kmp.ko,lib/ts_kmp.ko,保留,CONFIG_TEXTSEARCH_KMP=m,ts_kmp.ko,static:rockpis-check,GW1 已有同路径 ts_kmp.ko，GW2 的最终 CONFIG_TEXTSEARCH_KMP=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/bridge/netfilter/ebt_802_3.ko,,不适配,CONFIG_BRIDGE_EBT_802_3=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_among.ko,,不适配,CONFIG_BRIDGE_EBT_AMONG=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_arp.ko,,不适配,CONFIG_BRIDGE_EBT_ARP=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_arpreply.ko,,不适配,CONFIG_BRIDGE_EBT_ARPREPLY=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_dnat.ko,,不适配,CONFIG_BRIDGE_EBT_DNAT=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_ip.ko,,不适配,CONFIG_BRIDGE_EBT_IP=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_ip6.ko,,不适配,CONFIG_BRIDGE_EBT_IP6=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_limit.ko,,不适配,CONFIG_BRIDGE_EBT_LIMIT=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_log.ko,,不适配,CONFIG_BRIDGE_EBT_LOG=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_mark.ko,,不适配,CONFIG_BRIDGE_EBT_MARK_T=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_mark_m.ko,,不适配,CONFIG_BRIDGE_EBT_MARK=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_nflog.ko,,不适配,CONFIG_BRIDGE_EBT_NFLOG=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_pkttype.ko,,不适配,CONFIG_BRIDGE_EBT_PKTTYPE=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_redirect.ko,,不适配,CONFIG_BRIDGE_EBT_REDIRECT=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_snat.ko,,不适配,CONFIG_BRIDGE_EBT_SNAT=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_stp.ko,,不适配,CONFIG_BRIDGE_EBT_STP=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebt_vlan.ko,,不适配,CONFIG_BRIDGE_EBT_VLAN=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebtable_broute.ko,,不适配,CONFIG_BRIDGE_EBT_BROUTE=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebtable_filter.ko,,不适配,CONFIG_BRIDGE_EBT_T_FILTER=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebtable_nat.ko,,不适配,CONFIG_BRIDGE_EBT_T_NAT=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/ebtables.ko,,不适配,CONFIG_BRIDGE_NF_EBTABLES_LEGACY=n（隐藏/未出现）,无,none,GW2 保留 nft bridge（NF_TABLES_BRIDGE=m）而不启用 legacy ebtables 规则后端；该 ebtables 匹配/表未启用。
+net/bridge/netfilter/nf_log_bridge.ko,,改名或合并,CONFIG_NF_LOG_SYSLOG=m,nf_log_syslog.ko,static:rockpis-check,4.4 的按地址族 nf_log_* 模块在 6.18 统一为 nf_log_syslog.ko；GW2 由 expansion 启用 NF_LOG_SYSLOG=m，未启用 legacy xt_LOG。
+net/bridge/netfilter/nf_tables_bridge.ko,,改名或合并,CONFIG_NF_TABLES=m; CONFIG_NF_TABLES_BRIDGE=m,nf_tables.ko（内建家族支持）,static:rockpis-check,旧独立 nf_tables_bridge.ko 已并入 nf_tables.ko；最终 CONFIG_NF_TABLES_BRIDGE=m，家族支持随 nf_tables 模块加载而非独立 .ko。
+net/bridge/netfilter/nft_meta_bridge.ko,,本轮新增,CONFIG_NFT_BRIDGE_META=m,nft_meta_bridge.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_BRIDGE_META=m，安装 nft_meta_bridge.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/bridge/netfilter/nft_reject_bridge.ko,,本轮新增,CONFIG_NFT_BRIDGE_REJECT=m,nft_reject_bridge.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_BRIDGE_REJECT=m，安装 nft_reject_bridge.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ceph/libceph.ko,,明确暂缓,CONFIG_CEPH_LIB=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/ipv4/gre.ko,,本轮新增,CONFIG_NET_IPGRE_DEMUX=m,gre.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NET_IPGRE_DEMUX=m，安装 gre.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv4/ip_gre.ko,,本轮新增,CONFIG_NET_IPGRE=m,ip_gre.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NET_IPGRE=m，安装 ip_gre.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv4/ip_tunnel.ko,,已内建,CONFIG_NET_IP_TUNNEL=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_NET_IP_TUNNEL=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+net/ipv4/ip_vti.ko,,明确暂缓,CONFIG_NET_IPVTI=n（隐藏/未出现）,无,none,IPv4/IPv6 路由/隧道的可选项，6.18 有符号但本轮未启用；已启用 WG、VLAN、bridge、GRE/IPIP、IPv6 隧道、XFRM 核心。
+net/ipv4/ipip.ko,,本轮新增,CONFIG_NET_IPIP=m,ipip.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NET_IPIP=m，安装 ipip.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv4/netfilter/arp_tables.ko,,不适配,CONFIG_IP_NF_ARPTABLES=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/arpt_mangle.ko,,不适配,CONFIG_IP_NF_ARP_MANGLE=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/arptable_filter.ko,,不适配,CONFIG_IP_NF_ARPFILTER=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/ipt_CLUSTERIP.ko,,移除且无替代,6.18 无 CONFIG_IP_NF_TARGET_CLUSTERIP,无,none,ipt_CLUSTERIP 已从 6.18 删除；它只属于旧 ip_tables 集群实现，GW2 明确不启用 legacy iptables 后端。
+net/ipv4/netfilter/ipt_ECN.ko,,不适配,CONFIG_IP_NF_TARGET_ECN=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/ipt_MASQUERADE.ko,,不适配,旧 ip_tables 后端禁用；CONFIG_NETFILTER_XT_TARGET_MASQUERADE 未启用; CONFIG_NFT_MASQ=m,nft_masq.ko（现代路径）,active:gateway-test,ipt_MASQUERADE 属于 legacy ip_tables 后端，GW2 不启用 IP_NF_IPTABLES；等价 NAT 能力由 nft_masq（NFT_MASQ=m）提供，iptables-nft 用 xt_* + nft_compat，不搬旧 ipt_* 模块。
+net/ipv4/netfilter/ipt_REJECT.ko,,不适配,CONFIG_IP_NF_TARGET_REJECT=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/ipt_SYNPROXY.ko,,不适配,CONFIG_IP_NF_TARGET_SYNPROXY=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/ipt_ah.ko,,不适配,CONFIG_IP_NF_MATCH_AH=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/ipt_rpfilter.ko,,不适配,CONFIG_IP_NF_MATCH_RPFILTER=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/iptable_filter.ko,,不适配,CONFIG_IP_NF_FILTER=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/iptable_mangle.ko,,不适配,CONFIG_IP_NF_MANGLE=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/iptable_nat.ko,,不适配,CONFIG_IP_NF_NAT=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/iptable_raw.ko,,不适配,CONFIG_IP_NF_RAW=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/iptable_security.ko,,不适配,CONFIG_IP_NF_SECURITY=n（隐藏/未出现）,无,none,legacy ip_tables/arp_tables 后端按任务要求不启用（IP_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*），不引入第二套规则后端。
+net/ipv4/netfilter/nf_conntrack_ipv4.ko,,改名或合并,CONFIG_NF_CONNTRACK=m; CONFIG_NF_CONNTRACK_IPV4/IPV6 已合并,nf_conntrack.ko,active:gateway-test,独立 nf_conntrack_ipv4/ipv6.ko 在 6.18 已并入 nf_conntrack.ko（按 IPV4/IPV6 内建支持）；GW2 保留 NF_CONNTRACK=m。
+net/ipv4/netfilter/nf_defrag_ipv4.ko,net/ipv4/netfilter/nf_defrag_ipv4.ko,保留,CONFIG_NF_DEFRAG_IPV4=m,nf_defrag_ipv4.ko,static:rockpis-check,GW1 已有同路径 nf_defrag_ipv4.ko，GW2 的最终 CONFIG_NF_DEFRAG_IPV4=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/ipv4/netfilter/nf_dup_ipv4.ko,,本轮新增,CONFIG_NF_DUP_IPV4=m,nf_dup_ipv4.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NF_DUP_IPV4=m，安装 nf_dup_ipv4.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv4/netfilter/nf_log_arp.ko,,改名或合并,CONFIG_NF_LOG_SYSLOG=m,nf_log_syslog.ko,static:rockpis-check,4.4 的按地址族 nf_log_* 模块在 6.18 统一为 nf_log_syslog.ko；GW2 由 expansion 启用 NF_LOG_SYSLOG=m，未启用 legacy xt_LOG。
+net/ipv4/netfilter/nf_log_ipv4.ko,,改名或合并,CONFIG_NF_LOG_SYSLOG=m,nf_log_syslog.ko,static:rockpis-check,4.4 的按地址族 nf_log_* 模块在 6.18 统一为 nf_log_syslog.ko；GW2 由 expansion 启用 NF_LOG_SYSLOG=m，未启用 legacy xt_LOG。
+net/ipv4/netfilter/nf_nat_h323.ko,,明确暂缓,CONFIG_NF_NAT_H323=n（隐藏/未出现）,无,none,xtables/ip4 netfilter helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/ipv4/netfilter/nf_nat_ipv4.ko,,改名或合并,CONFIG_NF_NAT=m,nf_nat.ko,active:gateway-test,独立 nf_nat_ipv4/ipv6.ko 已并入 nf_nat.ko；GW2 保留 NF_NAT=m，NAT 由 nft_nat/nft_masq 等使用。
+net/ipv4/netfilter/nf_nat_masquerade_ipv4.ko,,改名或合并,CONFIG_NF_NAT=m; CONFIG_NF_NAT_MASQUERADE=y,nf_nat.ko（内建子对象）,active:gateway-test,旧 masquerade 辅助模块已并入 nf_nat；最终 nf_nat.ko 内含 masquerade 支持（NF_NAT_MASQUERADE=y），不需要独立 .ko。
+net/ipv4/netfilter/nf_nat_pptp.ko,,明确暂缓,CONFIG_NF_NAT_PPTP=n（隐藏/未出现）,无,none,xtables/ip4 netfilter helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/ipv4/netfilter/nf_nat_proto_gre.ko,,明确暂缓,CONFIG_NF_CT_PROTO_GRE=n（隐藏）,无,none,GRE conntrack/NAT（主要服务 PPTP）的 NF_CT_PROTO_GRE 未启用；本轮不鼓励 PPTP，也不启用其 helper，故明确暂缓。
+net/ipv4/netfilter/nf_nat_snmp_basic.ko,,明确暂缓,CONFIG_NF_NAT_SNMP_BASIC=n（隐藏/未出现）,无,none,xtables/ip4 netfilter helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/ipv4/netfilter/nf_reject_ipv4.ko,net/ipv4/netfilter/nf_reject_ipv4.ko,保留,CONFIG_NF_REJECT_IPV4=m,nf_reject_ipv4.ko,static:rockpis-check,GW1 已有同路径 nf_reject_ipv4.ko，GW2 的最终 CONFIG_NF_REJECT_IPV4=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/ipv4/netfilter/nf_tables_arp.ko,,改名或合并,CONFIG_NF_TABLES=m; CONFIG_NF_TABLES_ARP=y,nf_tables.ko（内建家族支持）,active:gateway-test,旧独立 nf_tables_ARP.ko 已并入 nf_tables.ko；最终 CONFIG_NF_TABLES_ARP=y，家族支持随 nf_tables 模块加载而非独立 .ko。
+net/ipv4/netfilter/nf_tables_ipv4.ko,,改名或合并,CONFIG_NF_TABLES=m; CONFIG_NF_TABLES_IPV4=y,nf_tables.ko（内建家族支持）,active:gateway-test,旧独立 nf_tables_IPv4.ko 已并入 nf_tables.ko；最终 CONFIG_NF_TABLES_IPV4=y，家族支持随 nf_tables 模块加载而非独立 .ko。
+net/ipv4/netfilter/nft_chain_nat_ipv4.ko,,改名或合并,CONFIG_NFT_NAT=m,nft_chain_nat.ko,active:gateway-test,6.18 不再有 IPv4/IPv6 分开的 nft_chain_nat_ipv4；对应功能在 nft_chain_nat.ko（CONFIG_NFT_NAT=m）中按地址族共用，GW2 保留该模块。
+net/ipv4/netfilter/nft_chain_route_ipv4.ko,,改名或合并,CONFIG_NF_TABLES=m,nf_tables.ko（内建 route chain）,active:gateway-test,旧 nft_chain_route_ipv4/ipv6.ko 在 6.18 已并入 nf_tables.ko 的 route chain 支持，无独立 CONFIG 项。
+net/ipv4/netfilter/nft_dup_ipv4.ko,,本轮新增,CONFIG_NFT_DUP_IPV4=m,nft_dup_ipv4.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_DUP_IPV4=m，安装 nft_dup_ipv4.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv4/netfilter/nft_masq_ipv4.ko,,改名或合并,CONFIG_NFT_MASQ=m,nft_masq.ko,active:gateway-test,6.18 不再有 IPv4/IPv6 分开的 nft_masq_ipv4；对应功能在 nft_masq.ko（CONFIG_NFT_MASQ=m）中按地址族共用，GW2 保留该模块。
+net/ipv4/netfilter/nft_redir_ipv4.ko,,改名或合并,CONFIG_NFT_REDIR=m,nft_redir.ko,active:gateway-test,6.18 不再有 IPv4/IPv6 分开的 nft_redir_ipv4；对应功能在 nft_redir.ko（CONFIG_NFT_REDIR=m）中按地址族共用，GW2 保留该模块。
+net/ipv4/netfilter/nft_reject_ipv4.ko,net/ipv4/netfilter/nft_reject_ipv4.ko,保留,CONFIG_NFT_REJECT_IPV4=m,nft_reject_ipv4.ko,static:rockpis-check,GW1 已有同路径 nft_reject_ipv4.ko，GW2 的最终 CONFIG_NFT_REJECT_IPV4=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/ipv4/tcp_bic.ko,,明确暂缓,CONFIG_TCP_CONG_BIC=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_cdg.ko,,明确暂缓,CONFIG_TCP_CONG_CDG=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_dctcp.ko,,明确暂缓,CONFIG_TCP_CONG_DCTCP=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_highspeed.ko,,明确暂缓,CONFIG_TCP_CONG_HSTCP=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_htcp.ko,,明确暂缓,CONFIG_TCP_CONG_HTCP=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_hybla.ko,,明确暂缓,CONFIG_TCP_CONG_HYBLA=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_illinois.ko,,明确暂缓,CONFIG_TCP_CONG_ILLINOIS=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_lp.ko,,明确暂缓,CONFIG_TCP_CONG_LP=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_scalable.ko,,明确暂缓,CONFIG_TCP_CONG_SCALABLE=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_vegas.ko,,明确暂缓,CONFIG_TCP_CONG_VEGAS=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_veno.ko,,明确暂缓,CONFIG_TCP_CONG_VENO=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_westwood.ko,,明确暂缓,CONFIG_TCP_CONG_WESTWOOD=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/tcp_yeah.ko,,明确暂缓,CONFIG_TCP_CONG_YEAH=n（隐藏/未出现）,无,none,TCP 拥塞控制算法可选；默认 Cubic 保留，该算法未启用，没有测量证明需要。
+net/ipv4/udp_tunnel.ko,,本轮新增,CONFIG_NET_UDP_TUNNEL=m,udp_tunnel.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NET_UDP_TUNNEL=m，安装 udp_tunnel.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/ila.ko,,明确暂缓,CONFIG_IPV6_ILA=n（隐藏/未出现）,无,none,IPv4/IPv6 路由/隧道的可选项，6.18 有符号但本轮未启用；已启用 WG、VLAN、bridge、GRE/IPIP、IPv6 隧道、XFRM 核心。
+net/ipv6/ip6_gre.ko,,本轮新增,CONFIG_IPV6_GRE=m,ip6_gre.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IPV6_GRE=m，安装 ip6_gre.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/ip6_tunnel.ko,,本轮新增,CONFIG_IPV6_TUNNEL=m,ip6_tunnel.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IPV6_TUNNEL=m，安装 ip6_tunnel.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/ip6_udp_tunnel.ko,,本轮新增,CONFIG_NET_UDP_TUNNEL=m,ip6_udp_tunnel.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NET_UDP_TUNNEL=m，安装 ip6_udp_tunnel.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/ip6_vti.ko,,明确暂缓,CONFIG_IPV6_VTI=n（隐藏/未出现）,无,none,IPv4/IPv6 路由/隧道的可选项，6.18 有符号但本轮未启用；已启用 WG、VLAN、bridge、GRE/IPIP、IPv6 隧道、XFRM 核心。
+net/ipv6/ipcomp6.ko,,本轮新增,CONFIG_INET6_IPCOMP=m,ipcomp6.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_INET6_IPCOMP=m，安装 ipcomp6.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/mip6.ko,,明确暂缓,CONFIG_IPV6_MIP6=n（隐藏/未出现）,无,none,IPv4/IPv6 路由/隧道的可选项，6.18 有符号但本轮未启用；已启用 WG、VLAN、bridge、GRE/IPIP、IPv6 隧道、XFRM 核心。
+net/ipv6/netfilter/ip6t_MASQUERADE.ko,,不适配,旧 ip6_tables 后端禁用；CONFIG_IP6_NF_IPTABLES 未设置；CONFIG_NFT_MASQ=m,nft_masq.ko（现代路径）,active:gateway-test,ip6t_MASQUERADE 属于 legacy ip6_tables 后端，GW2 不启用 IP6_NF_IPTABLES；IPv6 NAT 由 nft_masq 提供。
+net/ipv6/netfilter/ip6t_NPT.ko,,不适配,CONFIG_IP6_NF_TARGET_NPT=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_REJECT.ko,,不适配,CONFIG_IP6_NF_TARGET_REJECT=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_SYNPROXY.ko,,不适配,CONFIG_IP6_NF_TARGET_SYNPROXY=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_ah.ko,,不适配,CONFIG_IP6_NF_MATCH_AH=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_eui64.ko,,不适配,CONFIG_IP6_NF_MATCH_EUI64=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_frag.ko,,不适配,CONFIG_IP6_NF_MATCH_FRAG=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_hbh.ko,,不适配,CONFIG_IP6_NF_MATCH_OPTS=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_ipv6header.ko,,不适配,CONFIG_IP6_NF_MATCH_IPV6HEADER=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_mh.ko,,不适配,CONFIG_IP6_NF_MATCH_MH=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_rpfilter.ko,,不适配,CONFIG_IP6_NF_MATCH_RPFILTER=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6t_rt.ko,,不适配,CONFIG_IP6_NF_MATCH_RT=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6table_filter.ko,,不适配,CONFIG_IP6_NF_FILTER=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6table_mangle.ko,,不适配,CONFIG_IP6_NF_MANGLE=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6table_nat.ko,,不适配,CONFIG_IP6_NF_NAT=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6table_raw.ko,,不适配,CONFIG_IP6_NF_RAW=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/ip6table_security.ko,,不适配,CONFIG_IP6_NF_SECURITY=n（隐藏/未出现）,无,none,legacy ip6_tables 后端按任务要求不启用（IP6_NF_IPTABLES=n、NETFILTER_XTABLES_LEGACY=n）；GW2 使用 nftables 与 iptables-nft（nft_compat + xt_*）。
+net/ipv6/netfilter/nf_conntrack_ipv6.ko,,改名或合并,CONFIG_NF_CONNTRACK=m; CONFIG_NF_CONNTRACK_IPV4/IPV6 已合并,nf_conntrack.ko,active:gateway-test,独立 nf_conntrack_ipv4/ipv6.ko 在 6.18 已并入 nf_conntrack.ko（按 IPV4/IPV6 内建支持）；GW2 保留 NF_CONNTRACK=m。
+net/ipv6/netfilter/nf_defrag_ipv6.ko,net/ipv6/netfilter/nf_defrag_ipv6.ko,保留,CONFIG_NF_DEFRAG_IPV6=m,nf_defrag_ipv6.ko,static:rockpis-check,GW1 已有同路径 nf_defrag_ipv6.ko，GW2 的最终 CONFIG_NF_DEFRAG_IPV6=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/ipv6/netfilter/nf_dup_ipv6.ko,,本轮新增,CONFIG_NF_DUP_IPV6=m,nf_dup_ipv6.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NF_DUP_IPV6=m，安装 nf_dup_ipv6.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/netfilter/nf_log_ipv6.ko,,改名或合并,CONFIG_NF_LOG_SYSLOG=m,nf_log_syslog.ko,static:rockpis-check,4.4 的按地址族 nf_log_* 模块在 6.18 统一为 nf_log_syslog.ko；GW2 由 expansion 启用 NF_LOG_SYSLOG=m，未启用 legacy xt_LOG。
+net/ipv6/netfilter/nf_nat_ipv6.ko,,改名或合并,CONFIG_NF_NAT=m,nf_nat.ko,active:gateway-test,独立 nf_nat_ipv4/ipv6.ko 已并入 nf_nat.ko；GW2 保留 NF_NAT=m，NAT 由 nft_nat/nft_masq 等使用。
+net/ipv6/netfilter/nf_nat_masquerade_ipv6.ko,,改名或合并,CONFIG_NF_NAT=m; CONFIG_NF_NAT_MASQUERADE=y,nf_nat.ko（内建子对象）,active:gateway-test,旧 masquerade 辅助模块已并入 nf_nat；最终 nf_nat.ko 内含 masquerade 支持（NF_NAT_MASQUERADE=y），不需要独立 .ko。
+net/ipv6/netfilter/nf_reject_ipv6.ko,net/ipv6/netfilter/nf_reject_ipv6.ko,保留,CONFIG_NF_REJECT_IPV6=m,nf_reject_ipv6.ko,static:rockpis-check,GW1 已有同路径 nf_reject_ipv6.ko，GW2 的最终 CONFIG_NF_REJECT_IPV6=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/ipv6/netfilter/nf_tables_ipv6.ko,,改名或合并,CONFIG_NF_TABLES=m; CONFIG_NF_TABLES_IPV6=y,nf_tables.ko（内建家族支持）,active:gateway-test,旧独立 nf_tables_IPv6.ko 已并入 nf_tables.ko；最终 CONFIG_NF_TABLES_IPV6=y，家族支持随 nf_tables 模块加载而非独立 .ko。
+net/ipv6/netfilter/nft_chain_nat_ipv6.ko,,改名或合并,CONFIG_NFT_NAT=m,nft_chain_nat.ko,active:gateway-test,6.18 不再有 IPv4/IPv6 分开的 nft_chain_nat_ipv6；对应功能在 nft_chain_nat.ko（CONFIG_NFT_NAT=m）中按地址族共用，GW2 保留该模块。
+net/ipv6/netfilter/nft_chain_route_ipv6.ko,,改名或合并,CONFIG_NF_TABLES=m,nf_tables.ko（内建 route chain）,active:gateway-test,旧 nft_chain_route_ipv4/ipv6.ko 在 6.18 已并入 nf_tables.ko 的 route chain 支持，无独立 CONFIG 项。
+net/ipv6/netfilter/nft_dup_ipv6.ko,,本轮新增,CONFIG_NFT_DUP_IPV6=m,nft_dup_ipv6.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_DUP_IPV6=m，安装 nft_dup_ipv6.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/netfilter/nft_masq_ipv6.ko,,改名或合并,CONFIG_NFT_MASQ=m,nft_masq.ko,active:gateway-test,6.18 不再有 IPv4/IPv6 分开的 nft_masq_ipv6；对应功能在 nft_masq.ko（CONFIG_NFT_MASQ=m）中按地址族共用，GW2 保留该模块。
+net/ipv6/netfilter/nft_redir_ipv6.ko,,改名或合并,CONFIG_NFT_REDIR=m,nft_redir.ko,active:gateway-test,6.18 不再有 IPv4/IPv6 分开的 nft_redir_ipv6；对应功能在 nft_redir.ko（CONFIG_NFT_REDIR=m）中按地址族共用，GW2 保留该模块。
+net/ipv6/netfilter/nft_reject_ipv6.ko,net/ipv6/netfilter/nft_reject_ipv6.ko,保留,CONFIG_NFT_REJECT_IPV6=m,nft_reject_ipv6.ko,static:rockpis-check,GW1 已有同路径 nft_reject_ipv6.ko，GW2 的最终 CONFIG_NFT_REJECT_IPV6=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/ipv6/sit.ko,,已内建,CONFIG_IPV6_SIT=y,built-in (vmlinux / modules.builtin),static:rockpis-check,旧 4.4 为 .ko，GW2 最终 CONFIG_IPV6_SIT=y，功能编入内核而非模块；确认通过 modules.builtin 而不是 .ko 路径核对。
+net/ipv6/tunnel6.ko,,本轮新增,CONFIG_INET6_TUNNEL=m,tunnel6.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_INET6_TUNNEL=m，安装 tunnel6.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/ipv6/xfrm6_mode_beet.ko,,已内建,CONFIG_XFRM=y; CONFIG_IPV6=y; CONFIG_INET6_ESP=m; CONFIG_INET6_AH=m,IPv6/XFRM 核心（内建）,static:rockpis-check,6.18 已无 xfrm6_mode_* 独立对象；模式处理编入 IPv6/XFRM 核心与 AH/ESP 模块。GW2 启用 XFRM_USER/INTERFACE、INET6_ESP/AH/IPCOMP，未启用独立旧模块。
+net/ipv6/xfrm6_mode_ro.ko,,已内建,CONFIG_XFRM=y; CONFIG_IPV6=y; CONFIG_INET6_ESP=m; CONFIG_INET6_AH=m,IPv6/XFRM 核心（内建）,static:rockpis-check,6.18 已无 xfrm6_mode_* 独立对象；模式处理编入 IPv6/XFRM 核心与 AH/ESP 模块。GW2 启用 XFRM_USER/INTERFACE、INET6_ESP/AH/IPCOMP，未启用独立旧模块。
+net/ipv6/xfrm6_mode_transport.ko,,已内建,CONFIG_XFRM=y; CONFIG_IPV6=y; CONFIG_INET6_ESP=m; CONFIG_INET6_AH=m,IPv6/XFRM 核心（内建）,static:rockpis-check,6.18 已无 xfrm6_mode_* 独立对象；模式处理编入 IPv6/XFRM 核心与 AH/ESP 模块。GW2 启用 XFRM_USER/INTERFACE、INET6_ESP/AH/IPCOMP，未启用独立旧模块。
+net/ipv6/xfrm6_mode_tunnel.ko,,已内建,CONFIG_XFRM=y; CONFIG_IPV6=y; CONFIG_INET6_ESP=m; CONFIG_INET6_AH=m,IPv6/XFRM 核心（内建）,static:rockpis-check,6.18 已无 xfrm6_mode_* 独立对象；模式处理编入 IPv6/XFRM 核心与 AH/ESP 模块。GW2 启用 XFRM_USER/INTERFACE、INET6_ESP/AH/IPCOMP，未启用独立旧模块。
+net/ipv6/xfrm6_tunnel.ko,,本轮新增,CONFIG_INET6_XFRM_TUNNEL=m,xfrm6_tunnel.ko,active:driver-test --network,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_INET6_XFRM_TUNNEL=m，安装 xfrm6_tunnel.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/mpls/mpls_gso.ko,,明确暂缓,CONFIG_NET_MPLS_GSO=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/netfilter/ipset/ip_set_bitmap_ip.ko,,本轮新增,CONFIG_IP_SET_BITMAP_IP=m,ip_set_bitmap_ip.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_SET_BITMAP_IP=m，安装 ip_set_bitmap_ip.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipset/ip_set_bitmap_ipmac.ko,,明确暂缓,CONFIG_IP_SET_BITMAP_IPMAC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_bitmap_port.ko,,本轮新增,CONFIG_IP_SET_BITMAP_PORT=m,ip_set_bitmap_port.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_SET_BITMAP_PORT=m，安装 ip_set_bitmap_port.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipset/ip_set_hash_ip.ko,,本轮新增,CONFIG_IP_SET_HASH_IP=m,ip_set_hash_ip.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_SET_HASH_IP=m，安装 ip_set_hash_ip.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipset/ip_set_hash_ipmark.ko,,明确暂缓,CONFIG_IP_SET_HASH_IPMARK=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_ipport.ko,,明确暂缓,CONFIG_IP_SET_HASH_IPPORT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_ipportip.ko,,明确暂缓,CONFIG_IP_SET_HASH_IPPORTIP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_ipportnet.ko,,明确暂缓,CONFIG_IP_SET_HASH_IPPORTNET=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_mac.ko,,明确暂缓,CONFIG_IP_SET_HASH_MAC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_net.ko,,本轮新增,CONFIG_IP_SET_HASH_NET=m,ip_set_hash_net.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_SET_HASH_NET=m，安装 ip_set_hash_net.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipset/ip_set_hash_netiface.ko,,明确暂缓,CONFIG_IP_SET_HASH_NETIFACE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_netnet.ko,,明确暂缓,CONFIG_IP_SET_HASH_NETNET=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_hash_netport.ko,,本轮新增,CONFIG_IP_SET_HASH_NETPORT=m,ip_set_hash_netport.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_SET_HASH_NETPORT=m，安装 ip_set_hash_netport.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipset/ip_set_hash_netportnet.ko,,明确暂缓,CONFIG_IP_SET_HASH_NETPORTNET=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipset/ip_set_list_set.ko,,本轮新增,CONFIG_IP_SET_LIST_SET=m,ip_set_list_set.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_SET_LIST_SET=m，安装 ip_set_list_set.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipvs/ip_vs.ko,,本轮新增,CONFIG_IP_VS=m,ip_vs.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_VS=m，安装 ip_vs.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipvs/ip_vs_dh.ko,,明确暂缓,CONFIG_IP_VS_DH=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_fo.ko,,明确暂缓,CONFIG_IP_VS_FO=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_lblc.ko,,明确暂缓,CONFIG_IP_VS_LBLC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_lblcr.ko,,明确暂缓,CONFIG_IP_VS_LBLCR=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_lc.ko,,本轮新增,CONFIG_IP_VS_LC=m,ip_vs_lc.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_VS_LC=m，安装 ip_vs_lc.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipvs/ip_vs_nq.ko,,明确暂缓,CONFIG_IP_VS_NQ=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_ovf.ko,,明确暂缓,CONFIG_IP_VS_OVF=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_rr.ko,,本轮新增,CONFIG_IP_VS_RR=m,ip_vs_rr.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_VS_RR=m，安装 ip_vs_rr.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipvs/ip_vs_sed.ko,,明确暂缓,CONFIG_IP_VS_SED=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/ipvs/ip_vs_sh.ko,,本轮新增,CONFIG_IP_VS_SH=m,ip_vs_sh.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_VS_SH=m，安装 ip_vs_sh.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipvs/ip_vs_wlc.ko,,本轮新增,CONFIG_IP_VS_WLC=m,ip_vs_wlc.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_VS_WLC=m，安装 ip_vs_wlc.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/ipvs/ip_vs_wrr.ko,,本轮新增,CONFIG_IP_VS_WRR=m,ip_vs_wrr.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_IP_VS_WRR=m，安装 ip_vs_wrr.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/nf_conntrack.ko,net/netfilter/nf_conntrack.ko,保留,CONFIG_NF_CONNTRACK=m,nf_conntrack.ko,static:rockpis-check,GW1 已有同路径 nf_conntrack.ko，GW2 的最终 CONFIG_NF_CONNTRACK=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nf_conntrack_amanda.ko,,明确暂缓,CONFIG_NF_CONNTRACK_AMANDA=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_broadcast.ko,,明确暂缓,CONFIG_NF_CONNTRACK_BROADCAST=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_ftp.ko,,明确暂缓,CONFIG_NF_CONNTRACK_FTP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_h323.ko,,明确暂缓,CONFIG_NF_CONNTRACK_H323=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_irc.ko,,明确暂缓,CONFIG_NF_CONNTRACK_IRC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_netbios_ns.ko,,明确暂缓,CONFIG_NF_CONNTRACK_NETBIOS_NS=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_netlink.ko,net/netfilter/nf_conntrack_netlink.ko,保留,CONFIG_NF_CT_NETLINK=m,nf_conntrack_netlink.ko,static:rockpis-check,GW1 已有同路径 nf_conntrack_netlink.ko，GW2 的最终 CONFIG_NF_CT_NETLINK=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nf_conntrack_pptp.ko,,明确暂缓,CONFIG_NF_CONNTRACK_PPTP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_proto_dccp.ko,,明确暂缓,CONFIG_IP_DCCP=n; CONFIG_NF_CT_PROTO_DCCP 不可见,无,none,DCCP 协议本身在 GW1/GW2 都未启用，conntrack/NAT 的 DCCP 支持不可选；本轮不需要 DCCP。
+net/netfilter/nf_conntrack_proto_gre.ko,,明确暂缓,CONFIG_NF_CT_PROTO_GRE=n（隐藏）,无,none,GRE conntrack/NAT（主要服务 PPTP）的 NF_CT_PROTO_GRE 未启用；本轮不鼓励 PPTP，也不启用其 helper，故明确暂缓。
+net/netfilter/nf_conntrack_proto_sctp.ko,,改名或合并,CONFIG_NF_CT_PROTO_SCTP=y; CONFIG_NF_CT_PROTO_UDPLITE=y,nf_conntrack.ko（内建子对象）,active:gateway-test,SCTP/UDP-Lite conntrack 处理已内建于 nf_conntrack.ko；隐藏符号为 y（Makefile 中按 NF_CT_PROTO_* 编入）。
+net/netfilter/nf_conntrack_proto_udplite.ko,,改名或合并,CONFIG_NF_CT_PROTO_SCTP=y; CONFIG_NF_CT_PROTO_UDPLITE=y,nf_conntrack.ko（内建子对象）,active:gateway-test,SCTP/UDP-Lite conntrack 处理已内建于 nf_conntrack.ko；隐藏符号为 y（Makefile 中按 NF_CT_PROTO_* 编入）。
+net/netfilter/nf_conntrack_sane.ko,,明确暂缓,CONFIG_NF_CONNTRACK_SANE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_sip.ko,,明确暂缓,CONFIG_NF_CONNTRACK_SIP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_snmp.ko,,明确暂缓,CONFIG_NF_CONNTRACK_SNMP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_conntrack_tftp.ko,,明确暂缓,CONFIG_NF_CONNTRACK_TFTP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_log_common.ko,,改名或合并,CONFIG_NF_LOG_SYSLOG=m,nf_log_syslog.ko,static:rockpis-check,4.4 的按地址族 nf_log_* 模块在 6.18 统一为 nf_log_syslog.ko；GW2 由 expansion 启用 NF_LOG_SYSLOG=m，未启用 legacy xt_LOG。
+net/netfilter/nf_nat.ko,net/netfilter/nf_nat.ko,保留,CONFIG_NF_NAT=m,nf_nat.ko,static:rockpis-check,GW1 已有同路径 nf_nat.ko，GW2 的最终 CONFIG_NF_NAT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nf_nat_amanda.ko,,明确暂缓,CONFIG_NF_NAT_AMANDA=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_nat_ftp.ko,,明确暂缓,CONFIG_NF_NAT_FTP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_nat_irc.ko,,明确暂缓,CONFIG_NF_NAT_IRC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_nat_proto_dccp.ko,,明确暂缓,CONFIG_IP_DCCP=n; CONFIG_NF_CT_PROTO_DCCP 不可见,无,none,DCCP 协议本身在 GW1/GW2 都未启用，conntrack/NAT 的 DCCP 支持不可选；本轮不需要 DCCP。
+net/netfilter/nf_nat_proto_sctp.ko,,改名或合并,CONFIG_NF_CT_PROTO_SCTP=y; CONFIG_NF_CT_PROTO_UDPLITE=y（nf_nat 内建）,nf_nat.ko（内建子对象）,active:gateway-test,SCTP/UDP-Lite 的 NAT 处理已在 nf_nat 内建，隐藏符号 NF_CT_PROTO_SCTP/UDPLITE=y；没有独立 nf_nat_proto_* 模块。
+net/netfilter/nf_nat_proto_udplite.ko,,改名或合并,CONFIG_NF_CT_PROTO_SCTP=y; CONFIG_NF_CT_PROTO_UDPLITE=y（nf_nat 内建）,nf_nat.ko（内建子对象）,active:gateway-test,SCTP/UDP-Lite 的 NAT 处理已在 nf_nat 内建，隐藏符号 NF_CT_PROTO_SCTP/UDPLITE=y；没有独立 nf_nat_proto_* 模块。
+net/netfilter/nf_nat_redirect.ko,,改名或合并,CONFIG_NF_NAT=m; CONFIG_NF_NAT_REDIRECT=y,nf_nat.ko（内建子对象）,active:gateway-test,nf_nat_redirect 已并入 nf_nat.ko；NF_NAT_REDIRECT=y，GW1 已有，GW2 保留，nft_redir 与 DNS 重定向可用。
+net/netfilter/nf_nat_sip.ko,,明确暂缓,CONFIG_NF_NAT_SIP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_nat_tftp.ko,,明确暂缓,CONFIG_NF_NAT_TFTP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_synproxy_core.ko,,明确暂缓,CONFIG_NETFILTER_SYNPROXY=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nf_tables.ko,net/netfilter/nf_tables.ko,保留,CONFIG_NF_TABLES=m,nf_tables.ko,static:rockpis-check,GW1 已有同路径 nf_tables.ko，GW2 的最终 CONFIG_NF_TABLES=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nf_tables_inet.ko,,改名或合并,CONFIG_NF_TABLES=m; CONFIG_NF_TABLES_INET=y,nf_tables.ko（内建家族支持）,active:gateway-test,旧独立 nf_tables_inet.ko 已并入 nf_tables.ko；最终 CONFIG_NF_TABLES_INET=y，家族支持随 nf_tables 模块加载而非独立 .ko。
+net/netfilter/nf_tables_netdev.ko,,改名或合并,CONFIG_NF_TABLES=m; CONFIG_NF_TABLES_NETDEV=y,nf_tables.ko（内建家族支持）,active:gateway-test,旧独立 nf_tables_netdev.ko 已并入 nf_tables.ko；最终 CONFIG_NF_TABLES_NETDEV=y，家族支持随 nf_tables 模块加载而非独立 .ko。
+net/netfilter/nfnetlink_acct.ko,,明确暂缓,CONFIG_NETFILTER_NETLINK_ACCT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nfnetlink_cttimeout.ko,,明确暂缓,CONFIG_NF_CT_NETLINK_TIMEOUT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/nft_compat.ko,net/netfilter/nft_compat.ko,保留,CONFIG_NFT_COMPAT=m,nft_compat.ko,static:rockpis-check,GW1 已有同路径 nft_compat.ko，GW2 的最终 CONFIG_NFT_COMPAT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_counter.ko,,改名或合并,CONFIG_NF_TABLES=m,nf_tables.ko（内建子对象）,active:gateway-test,旧独立 nft_counter.ko 在 6.18 已编入 nf_tables.ko（或 nf_tables 的集合实现），没有独立 CONFIG；GW2 的 NF_TABLES=m 覆盖它。
+net/netfilter/nft_ct.ko,net/netfilter/nft_ct.ko,保留,CONFIG_NFT_CT=m,nft_ct.ko,static:rockpis-check,GW1 已有同路径 nft_ct.ko，GW2 的最终 CONFIG_NFT_CT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_exthdr.ko,,改名或合并,CONFIG_NF_TABLES=m,nf_tables.ko（内建子对象）,active:gateway-test,旧独立 nft_exthdr.ko 在 6.18 已编入 nf_tables.ko（或 nf_tables 的集合实现），没有独立 CONFIG；GW2 的 NF_TABLES=m 覆盖它。
+net/netfilter/nft_hash.ko,,本轮新增,CONFIG_NFT_HASH=m,nft_hash.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_HASH=m，安装 nft_hash.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/nft_limit.ko,net/netfilter/nft_limit.ko,保留,CONFIG_NFT_LIMIT=m,nft_limit.ko,static:rockpis-check,GW1 已有同路径 nft_limit.ko，GW2 的最终 CONFIG_NFT_LIMIT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_log.ko,,本轮新增,CONFIG_NFT_LOG=m,nft_log.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_LOG=m，安装 nft_log.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/nft_masq.ko,net/netfilter/nft_masq.ko,保留,CONFIG_NFT_MASQ=m,nft_masq.ko,static:rockpis-check,GW1 已有同路径 nft_masq.ko，GW2 的最终 CONFIG_NFT_MASQ=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_meta.ko,,改名或合并,CONFIG_NF_TABLES=m,nf_tables.ko（内建子对象）,active:gateway-test,旧独立 nft_meta.ko 在 6.18 已编入 nf_tables.ko（或 nf_tables 的集合实现），没有独立 CONFIG；GW2 的 NF_TABLES=m 覆盖它。
+net/netfilter/nft_nat.ko,net/netfilter/nft_nat.ko,保留,CONFIG_NFT_NAT=m,nft_nat.ko,static:rockpis-check,GW1 已有同路径 nft_nat.ko，GW2 的最终 CONFIG_NFT_NAT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_queue.ko,,本轮新增,CONFIG_NFT_QUEUE=m,nft_queue.ko,active:gateway-test,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_NFT_QUEUE=m，安装 nft_queue.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/netfilter/nft_rbtree.ko,,改名或合并,CONFIG_NF_TABLES=m,nf_tables.ko（内建子对象）,active:gateway-test,旧独立 nft_set_rbtree.ko 在 6.18 已编入 nf_tables.ko（或 nf_tables 的集合实现），没有独立 CONFIG；GW2 的 NF_TABLES=m 覆盖它。
+net/netfilter/nft_redir.ko,net/netfilter/nft_redir.ko,保留,CONFIG_NFT_REDIR=m,nft_redir.ko,static:rockpis-check,GW1 已有同路径 nft_redir.ko，GW2 的最终 CONFIG_NFT_REDIR=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_reject.ko,net/netfilter/nft_reject.ko,保留,CONFIG_NFT_REJECT=m,nft_reject.ko,static:rockpis-check,GW1 已有同路径 nft_reject.ko，GW2 的最终 CONFIG_NFT_REJECT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/nft_reject_inet.ko,net/netfilter/nft_reject_inet.ko,保留,CONFIG_NFT_REJECT_INET=m,nft_reject_inet.ko,static:rockpis-check,GW1 已有同路径 nft_reject_inet.ko，GW2 的最终 CONFIG_NFT_REJECT_INET=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_CHECKSUM.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_CHECKSUM=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_CLASSIFY.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_CLASSIFY=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_CONNSECMARK.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_CONNSECMARK=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_CT.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_CT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_DSCP.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_DSCP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_HL.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_HL=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_HMARK.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_HMARK=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_IDLETIMER.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_IDLETIMER=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_LED.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_LED=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_LOG.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_LOG=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_NETMAP.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_NETMAP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_NFLOG.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_NFLOG=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_NFQUEUE.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_NFQUEUE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_RATEEST.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_RATEEST=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_REDIRECT.ko,net/netfilter/xt_REDIRECT.ko,保留,CONFIG_NETFILTER_XT_TARGET_REDIRECT=m,xt_REDIRECT.ko,static:rockpis-check,GW1 已有同路径 xt_REDIRECT.ko，GW2 的最终 CONFIG_NETFILTER_XT_TARGET_REDIRECT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_SECMARK.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_SECMARK=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_TCPMSS.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_TCPMSS=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_TCPOPTSTRIP.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_TCPOPTSTRIP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_TEE.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_TEE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_TPROXY.ko,net/netfilter/xt_TPROXY.ko,保留,CONFIG_NETFILTER_XT_TARGET_TPROXY=m,xt_TPROXY.ko,static:rockpis-check,GW1 已有同路径 xt_TPROXY.ko，GW2 的最终 CONFIG_NETFILTER_XT_TARGET_TPROXY=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_TRACE.ko,,明确暂缓,CONFIG_NETFILTER_XT_TARGET_TRACE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_addrtype.ko,net/netfilter/xt_addrtype.ko,保留,CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=m,xt_addrtype.ko,static:rockpis-check,GW1 已有同路径 xt_addrtype.ko，GW2 的最终 CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_bpf.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_BPF=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_cgroup.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_CGROUP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_cluster.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_CLUSTER=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_comment.ko,net/netfilter/xt_comment.ko,保留,CONFIG_NETFILTER_XT_MATCH_COMMENT=m,xt_comment.ko,static:rockpis-check,GW1 已有同路径 xt_comment.ko，GW2 的最终 CONFIG_NETFILTER_XT_MATCH_COMMENT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_connbytes.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_CONNBYTES=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_connlabel.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_CONNLABEL=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_connlimit.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_CONNLIMIT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_connmark.ko,net/netfilter/xt_connmark.ko,保留,CONFIG_NETFILTER_XT_CONNMARK=m,xt_connmark.ko,static:rockpis-check,GW1 已有同路径 xt_connmark.ko，GW2 的最终 CONFIG_NETFILTER_XT_CONNMARK=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_conntrack.ko,net/netfilter/xt_conntrack.ko,保留,CONFIG_NETFILTER_XT_MATCH_CONNTRACK=m,xt_conntrack.ko,static:rockpis-check,GW1 已有同路径 xt_conntrack.ko，GW2 的最终 CONFIG_NETFILTER_XT_MATCH_CONNTRACK=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_cpu.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_CPU=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_dccp.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_DCCP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_devgroup.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_DEVGROUP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_dscp.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_DSCP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_ecn.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_ECN=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_esp.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_ESP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_hashlimit.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_HASHLIMIT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_helper.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_HELPER=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_hl.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_HL=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_ipcomp.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_IPCOMP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_iprange.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_IPRANGE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_ipvs.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_IPVS=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_l2tp.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_L2TP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_length.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_LENGTH=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_limit.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_LIMIT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_mac.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_MAC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_mark.ko,net/netfilter/xt_mark.ko,保留,CONFIG_NETFILTER_XT_MARK=m,xt_mark.ko,static:rockpis-check,GW1 已有同路径 xt_mark.ko，GW2 的最终 CONFIG_NETFILTER_XT_MARK=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_multiport.ko,net/netfilter/xt_multiport.ko,保留,CONFIG_NETFILTER_XT_MATCH_MULTIPORT=m,xt_multiport.ko,static:rockpis-check,GW1 已有同路径 xt_multiport.ko，GW2 的最终 CONFIG_NETFILTER_XT_MATCH_MULTIPORT=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_nat.ko,,明确暂缓,CONFIG_NETFILTER_XT_NAT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_nfacct.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_NFACCT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_osf.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_OSF=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_owner.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_OWNER=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_physdev.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_PHYSDEV=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_pkttype.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_PKTTYPE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_policy.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_POLICY=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_quota.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_QUOTA=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_quota2.ko,,移除且无替代,6.18 无 CONFIG_NETFILTER_XT_MATCH_QUOTA2,无,none,xt_quota2 来自树外 xtables-addons，不在 6.18 源码；本轮不引入树外补丁。nft 的配额由 NFT_QUOTA=m 提供。
+net/netfilter/xt_rateest.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_RATEEST=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_realm.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_REALM=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_recent.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_RECENT=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_sctp.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_SCTP=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_set.ko,,明确暂缓,CONFIG_NETFILTER_XT_SET=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_socket.ko,net/netfilter/xt_socket.ko,保留,CONFIG_NETFILTER_XT_MATCH_SOCKET=m,xt_socket.ko,static:rockpis-check,GW1 已有同路径 xt_socket.ko，GW2 的最终 CONFIG_NETFILTER_XT_MATCH_SOCKET=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_state.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_STATE=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_statistic.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_STATISTIC=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_string.ko,net/netfilter/xt_string.ko,保留,CONFIG_NETFILTER_XT_MATCH_STRING=m,xt_string.ko,static:rockpis-check,GW1 已有同路径 xt_string.ko，GW2 的最终 CONFIG_NETFILTER_XT_MATCH_STRING=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+net/netfilter/xt_tcpmss.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_TCPMSS=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_time.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_TIME=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/netfilter/xt_u32.ko,,明确暂缓,CONFIG_NETFILTER_XT_MATCH_U32=n（隐藏/未出现）,无,none,xtables/nft/IPVS/IPSet/helper 的可选项，6.18 有符号但本轮未启用；只保留网关必需与 iptables-nft 兼容所需子集。
+net/openvswitch/openvswitch.ko,,明确暂缓,CONFIG_OPENVSWITCH=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/openvswitch/vport-geneve.ko,,明确暂缓,CONFIG_OPENVSWITCH_GENEVE=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/openvswitch/vport-gre.ko,,明确暂缓,CONFIG_OPENVSWITCH_GRE=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/openvswitch/vport-vxlan.ko,,明确暂缓,CONFIG_OPENVSWITCH_VXLAN=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/sunrpc/auth_gss/auth_rpcgss.ko,,本轮新增,CONFIG_SUNRPC_GSS=m,auth_rpcgss.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SUNRPC_GSS=m，安装 auth_rpcgss.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/sunrpc/auth_gss/rpcsec_gss_krb5.ko,,本轮新增,CONFIG_RPCSEC_GSS_KRB5=m,rpcsec_gss_krb5.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_RPCSEC_GSS_KRB5=m，安装 rpcsec_gss_krb5.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/sunrpc/sunrpc.ko,,本轮新增,CONFIG_SUNRPC=m,sunrpc.ko,manual:storage,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SUNRPC=m，安装 sunrpc.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+net/unix/unix_diag.ko,,明确暂缓,CONFIG_UNIX_DIAG=n（隐藏/未出现）,无,none,可选网络协议/辅助模块，6.18 有符号但本轮未启用。
+net/wireless/lib80211.ko,,移除且无替代,无对应 6.18 CONFIG_* 符号,无,none,6.18 Kconfig/Makefile 未找到对应符号/对象；属于上游已移除或旧 BSP 私有代码，不构建旧 .ko。
+net/wireless/lib80211_crypt_ccmp.ko,,移除且无替代,无对应 6.18 CONFIG_* 符号,无,none,6.18 Kconfig/Makefile 未找到对应符号/对象；属于上游已移除或旧 BSP 私有代码，不构建旧 .ko。
+net/wireless/lib80211_crypt_tkip.ko,,移除且无替代,无对应 6.18 CONFIG_* 符号,无,none,6.18 Kconfig/Makefile 未找到对应符号/对象；属于上游已移除或旧 BSP 私有代码，不构建旧 .ko。
+net/wireless/lib80211_crypt_wep.ko,,移除且无替代,无对应 6.18 CONFIG_* 符号,无,none,6.18 Kconfig/Makefile 未找到对应符号/对象；属于上游已移除或旧 BSP 私有代码，不构建旧 .ko。
+sound/core/seq/snd-seq-device.ko,,本轮新增,CONFIG_SND_SEQ_DEVICE=m,snd-seq-device.ko,manual:usb-audio,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SND_SEQ_DEVICE=m，安装 snd-seq-device.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+sound/core/seq/snd-seq-dummy.ko,,明确暂缓,CONFIG_SND_SEQ_DUMMY=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/core/seq/snd-seq-midi-event.ko,,本轮新增,CONFIG_SND_SEQ_MIDI_EVENT=m,snd-seq-midi-event.ko,manual:usb-audio,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SND_SEQ_MIDI_EVENT=m，安装 snd-seq-midi-event.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+sound/core/seq/snd-seq-midi.ko,,本轮新增,CONFIG_SND_SEQ_MIDI=m,snd-seq-midi.ko,manual:usb-audio,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SND_SEQ_MIDI=m，安装 snd-seq-midi.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+sound/core/seq/snd-seq.ko,,本轮新增,CONFIG_SND_SEQUENCER=m,snd-seq.ko,manual:usb-audio,GW1 未包含；GW2 在 expansion 配置中新增 CONFIG_SND_SEQUENCER=m，安装 snd-seq.ko，按 alias/设备请求加载，默认不占用接口或挂载。
+sound/core/snd-hrtimer.ko,,明确暂缓,CONFIG_SND_HRTIMER=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/core/snd-hwdep.ko,sound/core/snd-hwdep.ko,保留,CONFIG_SND_HWDEP=m,snd-hwdep.ko,static:rockpis-check,GW1 已有同路径 snd-hwdep.ko，GW2 的最终 CONFIG_SND_HWDEP=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+sound/core/snd-rawmidi.ko,sound/core/snd-rawmidi.ko,保留,CONFIG_SND_RAWMIDI=m,snd-rawmidi.ko,static:rockpis-check,GW1 已有同路径 snd-rawmidi.ko，GW2 的最终 CONFIG_SND_RAWMIDI=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+sound/usb/6fire/snd-usb-6fire.ko,,明确暂缓,CONFIG_SND_USB_6FIRE=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/bcd2000/snd-bcd2000.ko,,明确暂缓,CONFIG_SND_BCD2000=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/caiaq/snd-usb-caiaq.ko,,明确暂缓,CONFIG_SND_USB_CAIAQ=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/hiface/snd-usb-hiface.ko,,明确暂缓,CONFIG_SND_USB_HIFACE=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/line6/snd-usb-line6.ko,,明确暂缓,CONFIG_SND_USB_LINE6=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/line6/snd-usb-pod.ko,,明确暂缓,CONFIG_SND_USB_POD=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/line6/snd-usb-podhd.ko,,明确暂缓,CONFIG_SND_USB_PODHD=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/line6/snd-usb-toneport.ko,,明确暂缓,CONFIG_SND_USB_TONEPORT=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/line6/snd-usb-variax.ko,,明确暂缓,CONFIG_SND_USB_VARIAX=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/misc/snd-ua101.ko,,明确暂缓,CONFIG_SND_USB_UA101=n（隐藏/未出现）,无,none,可选声音/厂商 USB 音频模块，6.18 有符号但本轮未启用；通用 USB 音频/ALSA sequencer 已按需启用。
+sound/usb/snd-usb-audio.ko,sound/usb/snd-usb-audio.ko,保留,CONFIG_SND_USB_AUDIO=m,snd-usb-audio.ko,static:rockpis-check,GW1 已有同路径 snd-usb-audio.ko，GW2 的最终 CONFIG_SND_USB_AUDIO=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。
+sound/usb/snd-usbmidi-lib.ko,sound/usb/snd-usbmidi-lib.ko,保留,CONFIG_SND_USB_AUDIO=m,snd-usbmidi-lib.ko,static:rockpis-check,GW1 已有同路径 snd-usbmidi-lib.ko，GW2 的最终 CONFIG_SND_USB_AUDIO=m 仍是 m；保留对象并按内核模块 alias（设备/文件系统/协议/表达式）按需加载，不自动 modprobe。

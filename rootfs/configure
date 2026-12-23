@@ -33,8 +33,42 @@ bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds
 rm -f "$ca"
 update-ca-certificates --fresh
 test -s /etc/ssl/certs/ca-certificates.crt
-apt-cache policy linux-firmware-realtek systemd libc6 > apt-policy.txt
+# GW2 exFAT and WireGuard userspace tools.
+for cmd in mkfs.exfat fsck.exfat wg; do
+    command -v "$cmd" >/dev/null
+done
+# Firmware requested by the enabled Realtek, MediaTek and Atheros drivers.
+# The 6.18.70 firmware loader accepts both raw and .zst files.
+firmware_present() {
+    test -s "/usr/lib/firmware/$1" || test -s "/usr/lib/firmware/$1.zst"
+}
+for fw in \
+    rtl_nic/rtl8153a-2.fw rtl_nic/rtl8153a-3.fw rtl_nic/rtl8153a-4.fw \
+    rtl_nic/rtl8153b-2.fw rtl_nic/rtl8153c-1.fw rtl_nic/rtl8156a-2.fw \
+    rtl_nic/rtl8156b-2.fw \
+    rtlwifi/rtl8192cufw.bin rtlwifi/rtl8192cufw_A.bin rtlwifi/rtl8192cufw_B.bin \
+    rtlwifi/rtl8192cufw_TMSC.bin rtlwifi/rtl8188eufw.bin rtlwifi/rtl8192eu_nic.bin \
+    rtlwifi/rtl8723bu_nic.bin rtlwifi/rtl8188fufw.bin \
+    rtlwifi/rtl8710bufw_SMIC.bin rtlwifi/rtl8710bufw_UMC.bin rtlwifi/rtl8192fufw.bin \
+    rtlwifi/rtl8723aufw_A.bin rtlwifi/rtl8723aufw_B.bin rtlwifi/rtl8723aufw_B_NoBT.bin \
+    rtw88/rtw8723d_fw.bin rtl_bt/rtl8723ds_fw.bin rtl_bt/rtl8723ds_config.bin \
+    rtl_bt/rtl8723b_fw.bin rtl_bt/rtl8723d_fw.bin rtl_bt/rtl8761bu_fw.bin \
+    rtl_bt/rtl8761bu_config.bin rtl_bt/rtl8822b_fw.bin rtl_bt/rtl8822cs_fw.bin \
+    rt2870.bin mt7601u.bin mediatek/mt7601u.bin \
+    ath9k_htc/htc_7010-1.4.0.fw ath9k_htc/htc_9271-1.4.0.fw; do
+    firmware_present "$fw" || { echo "missing firmware: $fw" >&2; exit 1; }
+done
+apt-cache policy linux-firmware-realtek systemd libc6 \
+    exfatprogs wireguard-tools linux-firmware-mediatek firmware-ath9k-htc > apt-policy.txt
+for pkg in exfatprogs wireguard-tools linux-firmware-mediatek firmware-ath9k-htc; do
+    awk -v p="$pkg:" '$1 == p { found = 1 }
+        found && /Candidate:/ { ok = ($2 != "(none)"); exit }
+        END { exit !ok }' apt-policy.txt
+done
 dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\n' > packages.tsv
+dpkg-query -W -f='${Package}\t${Version}\t${Architecture}\t${Installed-Size}\n' \
+    exfatprogs wireguard-tools linux-firmware-mediatek firmware-ath9k-htc \
+    linux-firmware-realtek > gw2-packages.tsv
 sed -i 's|^URIs: .*|URIs: https://archive.ubuntu.com/ubuntu/|' "$src"
 echo rockpis >/etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 rockpis\n::1 localhost ip6-localhost ip6-loopback\n' >/etc/hosts
@@ -64,6 +98,7 @@ cat >/etc/NetworkManager/NetworkManager.conf <<'NM'
 [main]
 plugins=keyfile
 dns=systemd-resolved
+no-auto-default=*
 [connection]
 wifi.cloned-mac-address=stable
 wifi.powersave=2
@@ -89,8 +124,36 @@ systemctl mask systemd-networkd.service systemd-networkd.socket systemd-networkd
 systemctl enable ssh.service NetworkManager.service systemd-resolved.service systemd-timesyncd.service rockpis-{grow,zram,provision,leds}.service
 systemctl mask NetworkManager-wait-online.service
 bash gateway/install
+# GW2 runtime driver diagnostics and the expansion manifests they read.
+install -Dm755 rockpis-driver-test /usr/sbin/rockpis-driver-test
+install -m644 expansion.required expansion.modules /usr/lib/rockpis/
+cmp expansion.required /usr/lib/rockpis/expansion.required
+cmp expansion.modules /usr/lib/rockpis/expansion.modules
+/usr/sbin/rockpis-driver-test --help > driver-test-help.txt
+# wireguard-tools owns an empty root-only directory. Never ship a peer or key.
+[[ -d /etc/wireguard && ! -L /etc/wireguard ]]
+[[ $(stat -c '%u:%g:%a' /etc/wireguard) == 0:0:700 ]]
+[[ -z $(find /etc/wireguard -mindepth 1 -print -quit) ]]
+test ! -e /etc/systemd/system/wg-quick@wg0.service
+test ! -e /etc/systemd/system/multi-user.target.wants/wg-quick@wg0.service
+test ! -e /etc/systemd/system/wg-quick.target.wants
+if grep -RIlq -E 'type=wireguard|interface-name=wg' /etc/NetworkManager/system-connections 2>/dev/null; then
+    echo 'Unexpected NetworkManager WireGuard connection' >&2
+    exit 1
+fi
+# No modem service or manager is installed by this image.
+if dpkg-query -W -f='${Status}\n' modemmanager 2>/dev/null | grep -q 'install ok installed'; then
+    echo 'Unexpected ModemManager package' >&2
+    exit 1
+fi
+test ! -e /usr/sbin/ModemManager
+test ! -e /usr/lib/systemd/system/ModemManager.service
 systemctl set-default multi-user.target
 systemctl list-unit-files --state=enabled > enabled.txt
+if grep -Eq '^(wg-quick(@[^[:space:]]+)?|wireguard|ModemManager)[.]service[[:space:]]|^wg-quick[.]target[[:space:]]' enabled.txt; then
+    echo 'Unexpected enabled WireGuard or modem unit' >&2
+    exit 1
+fi
 for unit in ssh NetworkManager systemd-resolved rockpis-{grow,zram,provision,leds}; do systemctl is-enabled "$unit.service"; done
 LC_ALL=en_US.UTF-8 locale charmap | grep -F UTF-8
 nmcli --version
