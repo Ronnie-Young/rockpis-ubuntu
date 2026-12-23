@@ -68,6 +68,8 @@ jobs:
           done
           python3 -B scripts/audit-modules.py
           bash -n tests/gateway-https.sh
+          mkdir -p work
+          bash tests/zram.sh
           for script in scripts/kernel.sh scripts/kernel-diag.sh scripts/rootfs.sh rootfs/configure \
                         scripts/verify.sh scripts/verify-gateway.sh scripts/verify-drivers.sh; do
             bash -n "$script"
@@ -308,6 +310,7 @@ jobs:
             printf '## [下载 %s](%s)\n\n' "$file" "$URL"
             printf '直接用 balenaEtcher 烧录到备用 TF 卡。SD NAND=%s，LED=%s。\n\n' "$SDNAND" "$LED_MODE"
             printf 'SHA256\n\n    %s\n\n' "$DIGEST"
+            jq -r '.boot | "FAT16 `/boot` 总容量 \(.data_bytes / 1048576) MiB，已用 \(.used_bytes / 1024) KiB，剩余 \(.free_bytes / 1024) KiB。"' reports/layout.json
             echo '镜像已内置 LED 服务，登录后用 sudo set-leds 切换模式。'
             echo 'GW2 默认 DHCP，v2rayA 停用。详见 gateway-gw2-verification 内的 GATEWAY.md。'
             echo '配置差异见 config.diff。runner-netns.txt 只代表 CI 主机，仍需上板验收。'
@@ -378,6 +381,7 @@ jobs:
             printf "4. 运行 \`sudo set-leds\` 切换八种 LED 预设。此镜像的初始模式为 \`%s\`。\n\n" "$LED_MODE"
             echo "5. 用 \`sudo set-hardware\` 配置[排针、传感器和 USB]($repo/blob/$GITHUB_SHA/docs/PERIPHERALS.md)。USB Gadget 和 USB/IP 默认关闭，外设待实机验证。"
             echo "6. 登录后运行 \`sudo rockpis-check\` 和 \`sudo rockpis-gateway-check --expect stopped\`。驱动测试见 [GW2 验收说明]($repo/blob/$GITHUB_SHA/docs/GW2.md)。"
+            echo "7. 已启用 Cortex-A35 PMU，未预装 btop。新版调整了 FAT 和根分区边界，请用备用卡。见[容量和 CPU 验收说明]($repo/blob/$GITHUB_SHA/docs/BOARD_CHECK.md)。"
             echo
             printf 'SHA256\n\n    %s  %s\n\n' "$SHA256" "$FILE"
             printf '[烧录说明](%s/blob/%s/docs/FLASHING.md) · [组件来源](%s/blob/%s/manifests/SOURCES.md) · [构建记录](%s/actions/runs/%s)\n' \

@@ -1,5 +1,7 @@
 # GW2 内核配置审计
 
+**后续补充**　初版 GW2 的统计见下表。当前 `configs/expansion.required` 增至 191 项，新增 `PERF_EVENTS=y`、`ARM_PMU=y`、`HW_PERF_EVENTS=y` 和 `ARM_PMUV3=y`。内核使用 RK3308 已有的 [Cortex-A35 PMU 节点](https://github.com/gregkh/linux/blob/v6.18.70/arch/arm64/boot/dts/rockchip/rk3308.dtsi#L136-L143) 与 [ARM PMUv3 驱动](https://github.com/gregkh/linux/blob/v6.18.70/drivers/perf/arm_pmuv3.c#L1501-L1512)。未新增常驻服务、用户态采样器或 perf 权限调整。新配置的实际派生符号以对应构建的 `config.diff` 为准。
+
 ## 1. 输入、方法与总账
 
 本审计以最终配置为准，检查新符号的语义、隐藏依赖、模块别名、固件、用户工具和默认运行状态；不把旧 `.config` 的布尔值直接搬进 GW2。

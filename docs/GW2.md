@@ -13,8 +13,8 @@
 - 已修改工程：`rockpis-v13-ubuntu/`（本文件所在工程根）。
 - 仓库中保留源码、补丁清单和验证工具。对应版本的源码快照和镜像可从预发布页获取。
 - 关键输入：
-  - `configs/expansion.config`：GW2 驱动增量片段（187 个正向项 + 13 个明确负向项）。
-  - `configs/expansion.required`：逐项必需清单（187 项）。
+  - `configs/expansion.config` 包括 191 个正向项和 13 个明确关闭的选项。
+  - `configs/expansion.required` 逐项检查这 191 个正向项，含 Cortex-A35 PMU。
   - `configs/expansion.modules`：249 个新增期望模块 basename。
   - `configs/gw1.config`：GW1 验证包原件，原样保存；`manifests/gw1-config.sha256` 固定其 SHA256。
   - `configs/gateway.config`：相对 GW1 仅把 `LOCALVERSION` 改为 `-rockpis-v13-gw2`。
@@ -30,10 +30,10 @@
 ## 2. 基线与不可回退项
 
 - 板型仍是早期 Radxa ROCK Pi S V1.3（PCB 20190910，RK3308，四核 Cortex-A35，ARM64）；没有套用 RK3308B-S、V2.0、S0、Pi E 等配置。
-- 启动链、GPT/UUID/PARTUUID、`configs/boot.cmd`、boot.scr、两份 DTB、三个引导区偏移/长度/哈希均未改动。`scripts/verify.sh` 继续逐项检查。
+- 保持 UUID、PARTUUID、`configs/boot.cmd`、两份 DTB 和三段引导的偏移、长度、哈希。GPT 中 FAT 末尾和根分区起点随新容量调整，详见[磁盘布局](BOOT_ANALYSIS.md)。`scripts/verify.sh` 检查最终镜像的 FAT 容量、两份设备树的 PMU 节点与四路中断、内核标识和文件系统。
 - 内核沿用 `manifests/patches.sha256` 固定的 3 份板级补丁和 `dts/v13.dtsi`。本轮没有新增设备树节点或更改引脚复用。外设的地址、晶振和 IRQ 需按实物确认。
 - 运行策略：UART0 1500000n8、调压调频、热管理、看门狗、SDMMC/SDIO、以太网、USB 控制器、RTW88_8723DS 与蓝牙 H5、GPIO、音频、原有传感器/1-Wire 全部保留。
-- 轻量服务器、SSH 首次改密、独立 host key、machine-id、自动扩容、zram、日志限制、时区/locale、APT 引导保护保持原逻辑。
+- 保留 SSH 首次改密、独立 host key、machine-id、自动扩容、日志限制、时区、locale 和 APT 引导保护。zram 与 tmpfs 的上限见[首次启动](FIRST_BOOT.md)。
 - `sudo set-leds` 八种模式与原命令兼容；`sudo set-hardware` 39 个配置/冲突检查不增加、不减少；USB/IP 与 Gadget 默认关闭。
 - 单网口旁路由、`nftables` 原生透明代理、v2rayA 2.5.18、网关默认停用、DNS 备用入口和私有配置导入保持不变。`configs/gateway.config`、`gateway.required`、`gateway.modules` 的既有条目全部保留（版本号除外）。
 - 默认有线连接 [rootfs/ethernet.nmconnection](../rootfs/ethernet.nmconnection) 新增 `interface-name=end0`，并在 `/etc/NetworkManager/NetworkManager.conf` 设置 `no-auto-default=*`。这样新增 USB 网卡不会继承板载 DHCP 配置，也不会被 NetworkManager 自动生成第二个 profile 而当成 WAN；原有 end0 的 DHCP、DNS、稳定 MAC 策略不变。

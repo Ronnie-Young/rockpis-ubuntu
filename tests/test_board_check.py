@@ -34,10 +34,10 @@ def fake_minor(device):
     return device & 0xff
 
 
-def disk_fixture(sectors=4000000, shrink=0):
+def disk_fixture(sectors=4000000, shrink=0, root_start=262144):
     entries = bytearray(16384)
-    for i, start, end, ident in [(0, 32768, 262143, b.BOOT_ID),
-                                 (128, 262144, sectors-34-shrink, b.ROOT_ID)]:
+    for i, start, end, ident in [(0, 32768, root_start-1, b.BOOT_ID),
+                                 (128, root_start, sectors-34-shrink, b.ROOT_ID)]:
         entries[i+16:i+32] = uuid.UUID(ident).bytes_le
         struct.pack_into('<QQ', entries, i+32, start, end)
     parts = {}
@@ -65,6 +65,7 @@ class BoardCheck(unittest.TestCase):
         ids = dict(row.split('=', 1) for row in (ROOT/'configs/ids').read_text().splitlines())
         self.assertEqual([b.ROOT_ID, b.BOOT_ID, b.DISK_ID, b.ROOT_UUID],
                          [ids[k] for k in ['ROOT_PART', 'BOOT_PART', 'DISK_GUID', 'ROOT_UUID']])
+        self.assertEqual(b.ROOT_START, int(ids['ROOT_START']))
         self.assertTrue(all(len(v) == 64 for v in b.BOOT_FILES.values()))
 
     def test_boot_reference(self):
@@ -103,6 +104,21 @@ class BoardCheck(unittest.TestCase):
         n = 4000000
         parts = disk_fixture(n)
         self.assertEqual(b.gpt(lambda off, length: bytes(parts[off][:length]), n), n-33-262144)
+        for start in (b.ROOT_START, b.ROOT_START-1):
+            parts = disk_fixture(n, root_start=start)
+
+            def read_at(off, length):
+                return bytes(parts[off][:length])
+
+            with self.assertRaises(b.CheckError):
+                b.gpt(read_at, n)
+            if start == b.ROOT_START:
+                self.assertEqual(b.gpt(read_at, n, start), n-33-start)
+            else:
+                with self.assertRaises(b.CheckError):
+                    b.gpt(read_at, n, start)
+                with self.assertRaises(b.CheckError):
+                    b.gpt(read_at, n, b.ROOT_START)
         for sector in [1, 2, n-33, n-1]:
             parts = disk_fixture(n)
             parts[sector*512][18] ^= 1
@@ -111,6 +127,40 @@ class BoardCheck(unittest.TestCase):
         parts = disk_fixture(n, 99999)
         with self.assertRaises(b.CheckError):
             b.gpt(lambda off, length: bytes(parts[off][:length]), n)
+
+    def test_nominal_capacities(self):
+        sizes = {'/tmp': 128, '/boot': 64}
+
+        def statvfs(mount):
+            return SimpleNamespace(f_frsize=4096, f_blocks=sizes[mount]*256, f_bavail=1000)
+
+        for mem_kib, mib in ((234496, 128), (393215, 128), (393216, 256), (497050, 256)):
+            with patch.object(b, 'read', return_value=str(mib*b.MIB+4096)), \
+                 patch.object(b.os, 'sysconf', return_value=4096), \
+                 patch.object(b, 'command', return_value='tmpfs'), \
+                 patch.object(b.os, 'statvfs', side_effect=statvfs):
+                b.capacities(mem_kib, mib*1024)
+                with self.assertRaises(b.CheckError):
+                    b.capacities(mem_kib, mib*1024-4)
+                for mount in sizes:
+                    sizes[mount] -= 1
+                    with self.assertRaisesRegex(b.CheckError, mount):
+                        b.capacities(mem_kib, mib*1024)
+                    sizes[mount] += 1
+
+    def test_pmu_registration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            devices = Path(tmp)
+            b.arm_pmu(devices)
+            self.assertEqual(b.EVENTS['WARN'], 1)
+            pmu = devices/'armv8_cortex_a35'
+            pmu.mkdir()
+            (pmu/'type').write_text('4\n')
+            b.arm_pmu(devices)
+            self.assertEqual(b.EVENTS['PASS'], 1)
+            with patch.object(b.Path, 'iterdir', return_value=iter([devices/'arm_other', pmu])):
+                b.arm_pmu(devices)
+            self.assertEqual(b.EVENTS['WARN'], 2)
 
     def test_ext4_after_online_growth(self):
         # rc3 first boot. Whole-card reads can still show the original

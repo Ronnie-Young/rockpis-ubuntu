@@ -1,5 +1,11 @@
 # 变更记录
 
+## GW2 · 启动卷容量与 Cortex-A35 识别
+
+- 新镜像为 `/boot` 提供 64 MiB 数据区。根分区起点改为 81 MiB，继续自动扩容。原厂三段引导和设备树不变。旧卡无需修改。
+- `/tmp` 上限为 128 MiB。512 MiB 和 256 MiB 板的 zram 分别提供 256 MiB 和 128 MiB 交换容量。
+- 内核启用 ARM PMUv3。保留原版软件的 CPU 识别逻辑，镜像不预装 btop。新增[板端容量与 PMU 检查](docs/BOARD_CHECK.md)。
+
 ## v26.04-rc4 · GW2 驱动扩展
 
 - 以 `6.18.70-rockpis-v13-gw2` 为工作版本，保留 `configs/gw1.config` 原件、rc3 基线和全部启动链/DTB/分区布局；`configs/gateway.config` 仅改 `LOCALVERSION`。内核脚本按 rc3 → GW1 → GW2 留档，逐行校验正向和负向片段，输出 `config.diff` 与 `config.rc3-to-gw2.diff`。

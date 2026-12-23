@@ -48,6 +48,8 @@ class GW2Manifest(unittest.TestCase):
         self.assertIn('CONFIG_EXFAT_FS=m', fragment)
         self.assertIn('CONFIG_WIREGUARD=m', fragment)
         self.assertIn('CONFIG_INPUT_EVDEV=y', fragment.splitlines())
+        for flag in ('PERF_EVENTS', 'ARM_PMU', 'HW_PERF_EVENTS', 'ARM_PMUV3'):
+            self.assertIn(f'CONFIG_{flag}=y', fragment.splitlines())
 
     def test_usb_nics_are_not_auto_connected(self):
         self.assertIn('interface-name=end0', (ROOT / 'rootfs/ethernet.nmconnection').read_text())

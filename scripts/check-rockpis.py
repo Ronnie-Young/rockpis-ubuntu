@@ -30,6 +30,9 @@ ROOT_ID = '9a0619f0-ee61-4020-afc2-bfd68ee7734f'
 BOOT_ID = 'ae2d4abe-2406-4a87-8c20-04454f00634a'
 DISK_ID = 'e80add76-4647-41dd-a5c8-c130d1300003'
 ROOT_UUID = '4e0a56a4-df52-406e-b776-8b7b15e92604'
+LEGACY_ROOT_START = 262144
+ROOT_START = 165888
+MIB = 1024*1024
 # Exact ranges verified in the 20210924 stock image. No arbitrary device parameter.
 REGIONS = (
     ('idbloader', 32768, 129164, '6434bad39d2ac7f63f3bc7ec44683f1f77d9827bb035741a993b6d1ea5654a2c'),
@@ -174,17 +177,44 @@ def cpu():
         result('WARN', '未发现 CPU 调频策略')
 
 
+def arm_pmu(devices=Path('/sys/devices')):
+    # Keep directory iteration order. Some programs use only the first arm* entry.
+    names = [p.name for p in devices.iterdir() if p.name.startswith('arm')]
+    expected = 'armv8_cortex_a35'
+    if expected not in names or not (devices/expected/'type').is_file():
+        result('WARN', 'ARM PMU', '未发现已注册的 Cortex-A35 PMU，请检查内核启动日志')
+    else:
+        result('PASS', 'ARM PMU', str(devices/expected))
+        if names[0] != expected:
+            result('WARN', 'CPU 名称', '第一个 arm* 设备为 '+names[0]+'，监控工具可能选错名称')
+
+
 def memory():
     values = dict(re.findall(r'^(\w+):\s+(\d+)', read('/proc/meminfo'), re.M))
     total, avail = (int(values[x])/1024 for x in ['MemTotal', 'MemAvailable'])
     result('INFO', 'Linux 内存', f'总量 {total:.1f} MiB，可用 {avail:.1f} MiB，物理容量以 DDR 日志为准')
     result('INFO', '运行时间与 1 分钟负载',
            f"{float(read('/proc/uptime').split()[0])/3600:.2f} h，{float(read('/proc/loadavg').split()[0]):.2f}")
-    swaps = [line.split()[0] for line in read('/proc/swaps').splitlines()[1:]]
+    swaps = {row[0]: int(row[2]) for row in
+             (line.split() for line in read('/proc/swaps').splitlines()[1:])}
     require('/dev/zram0' in swaps, 'zram0 未启用')
-    result('PASS', 'zram0', f"{int(read('/sys/block/zram0/disksize'))/1048576:.0f} MiB")
+    result('PASS', 'zram0', f"{swaps['/dev/zram0']/1024:g} MiB 交换容量")
     if any(not p.startswith('/dev/zram') for p in swaps):
         result('WARN', '存在额外的磁盘交换设备或文件')
+    return int(values['MemTotal']), swaps['/dev/zram0']
+
+
+def capacities(mem_kib, swap_kib):
+    expected = 256 if mem_kib >= 393216 else 128
+    require(swap_kib == expected*1024, f'zram0 交换容量应为 {expected} MiB，实测 {swap_kib} KiB')
+    require(int(read('/sys/block/zram0/disksize')) == expected*MIB+os.sysconf('SC_PAGE_SIZE'),
+            'zram0 总容量与交换区头页不符')
+    require(command('findmnt', '-nro', 'FSTYPE', '-M', '/tmp') == 'tmpfs', '/tmp 未挂载 tmpfs')
+    for mount, mib in (('/tmp', 128), ('/boot', 64)):
+        fs = os.statvfs(mount)
+        size = fs.f_blocks*fs.f_frsize
+        require(size == mib*MIB, f'{mount} 应为 {mib} MiB，实测 {size/MIB:.3f} MiB')
+        result('PASS', mount+' 容量', f'{mib} MiB，剩余 {fs.f_bavail*fs.f_frsize/MIB:.2f} MiB')
 
 
 def thermal():
@@ -194,8 +224,8 @@ def thermal():
     result('PASS', '热区读数', '，'.join(f'{t:.1f} °C' for t in temps))
 
 
-def gpt(read_at, sectors):
-    require(sectors > 262144+33, '卡容量不符合布局')
+def gpt(read_at, sectors, root_start=LEGACY_ROOT_START):
+    require(root_start in (LEGACY_ROOT_START, ROOT_START) and sectors > root_start+33, '卡容量或根分区起点不符合布局')
     copies = []
     for now, other, table in ((1, sectors-1, 2), (sectors-1, 1, sectors-33)):
         raw = read_at(now*512, 512)
@@ -211,12 +241,12 @@ def gpt(read_at, sectors):
         require(zlib.crc32(entries) == check_crc, 'GPT 分区表 CRC 异常')
         copies.append((first, last, entries))
     require(copies[0] == copies[1] and not any(entries[256:]), 'GPT 副本不一致或有额外分区')
-    for i, start, part_id in [(0, 32768, BOOT_ID), (128, 262144, ROOT_ID)]:
+    for i, start, part_id in [(0, 32768, BOOT_ID), (128, root_start, ROOT_ID)]:
         begin, end = struct.unpack_from('<QQ', entries, i+32)
         require(begin == start and str(uuid.UUID(bytes_le=entries[i+16:i+32])) == part_id,
                 '分区起点或 PARTUUID 不匹配')
-        require(end == 262143 if not i else last-2048 <= end <= last, '分区未扩展到卡尾或边界不符')
-    return end-262144+1
+        require(end == root_start-1 if not i else last-2048 <= end <= last, '分区未扩展到卡尾或边界不符')
+    return end-root_start+1
 
 
 def disk_name(path):
@@ -229,7 +259,7 @@ def tf(report=True):
     dev = os.stat('/').st_dev
     node = Path(f'/sys/dev/block/{os.major(dev)}:{os.minor(dev)}').resolve(strict=True)
     disk = disk_name(node)
-    require(read(node/'partition') == '2' and read(node/'start') == '262144' and
+    require(read(node/'partition') == '2' and int(read(node/'start')) in (LEGACY_ROOT_START, ROOT_START) and
             (Path('/sys/class/block')/disk).resolve(strict=True) == node.parent,
             'TF 根设备标识不符')
     require(command('findmnt', '-nro', 'FSTYPE', '-M', '/') == 'ext4' and
@@ -276,8 +306,9 @@ def root_blocks(node, sectors):
     return blocks
 
 
-def layout(node):
+def layout(node, mem=None):
     disk = node.parent
+    root_start = int(read(node/'start'))
     sectors = int(read(disk/'size'))
     # A verified whole-card descriptor is opened for reading only.
     with open('/dev/'+disk.name, 'rb', buffering=0, opener=lambda p, flags: os.open(
@@ -292,12 +323,14 @@ def layout(node):
             require(len(data) == length, 'TF 短读')
             return data
 
-        size = gpt(part, sectors)
+        size = gpt(part, sectors, root_start)
         require(int(read(node/'size')) == size, '内核分区大小仍未刷新')
         result('PASS', 'GPT 主表、备份表和分区边界', f'TF {sectors/2097152:.2f} GiB')
         for name, off, length, expected in REGIONS:
             require(hashlib.sha256(part(off, length)).hexdigest() == expected, name+' 与原厂基准不一致')
         result('PASS', '原厂引导区', 'idbloader、U-Boot、trust 哈希一致')
+    if root_start == ROOT_START and mem:
+        check('文件系统与交换容量', capacities, *mem)
     blocks = root_blocks(node, size)
     require(Path('/var/lib/rockpis/grown').is_file(), '首次扩容标记缺失，请等初始化完成后重试')
     free = os.statvfs('/')
@@ -518,6 +551,8 @@ def drivers():
     missing = [k for k in required if k not in flags]
     require(not missing, '缺失或配置不同 '+' '.join(missing[:8]))
     result('PASS', '运行中内核', f'{len(required)} 项必需配置与工程一致')
+    if 'CONFIG_ARM_PMUV3=y' in required:
+        check('ARM PMU', arm_pmu, severity='WARN')
     mods = ['spidev', 'spi-rockchip', 'i2c-dev', 'usb_f_hid', 'usbip-host', 'vhci-hcd', 'w1_therm',
             'snd-soc-rockchip-i2s-tdm', 'bmp280-i2c', 'rtw88_8723ds']
     if KERNEL == GW2:
@@ -688,10 +723,10 @@ def main(full):
     identified = check('目标环境', identity)
     if identified:
         check('CPU', cpu)
-        check('内存与 zram', memory)
+        mem = check('内存与 zram', memory)
         check('温度', thermal, severity='WARN')
         node = check('TF 身份', tf)
-        layout_ok = node and check('引导区与扩容', layout, node)
+        layout_ok = node and check('引导区与扩容', layout, node, mem)
         boot_ok = node and check('启动文件', boot_files)
         check('系统服务', services)
         check('SSH 首启', ssh)

@@ -48,7 +48,7 @@ cp scripts/check-rockpis.py configs/gateway.modules "$depot/"
 cp scripts/rockpis-driver-test configs/expansion.required configs/expansion.modules "$depot/"
 cp tests/gateway-https.sh "$depot/"
 touch "$depot/target"
-sed -i "s/@ROOT_PART@/$ROOT_PART/g;s/@ROOT_UUID@/$ROOT_UUID/g;s/@BOOT_PART@/$BOOT_PART/g" "$depot/grow"
+sed -i "s/@ROOT_PART@/$ROOT_PART/g;s/@ROOT_UUID@/$ROOT_UUID/g;s/@BOOT_PART@/$BOOT_PART/g;s/@ROOT_START@/$ROOT_START/g" "$depot/grow"
 cat >"$r/etc/fstab" <<EOF
 UUID=$ROOT_UUID / ext4 defaults,noatime,errors=remount-ro 0 1
 UUID=$BOOT_UUID /boot vfat ro,nofail,noexec,nodev,nosuid,umask=0077,x-systemd.device-timeout=10s 0 0

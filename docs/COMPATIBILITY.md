@@ -17,7 +17,7 @@
 | Wi-Fi | 厂商 rtl8723ds，装有 BT 固件 | 板级配置含稳定 MAC 规则，实际模块未提取 | rtw88_8723ds 模块和 Ubuntu Realtek 固件，rc2 实机已枚举，需复测连接后 MAC |
 | 蓝牙 | 厂商加载服务 | 未核对固件文件 | UART4 H5，rc2 缺少 DS 固件，后续构建补齐 DS 固件与配置 |
 | LED | 蓝心跳、绿常亮，用户另装分灯脚本 | 板级 DTS 参考主线，用户服务未核实 | 早期保留诊断，预装 C 服务，默认蓝写绿读，支持八种预设 |
-| 分区 | GPT，FAT16 + ext4，16/128 MiB | MBR，首个 0x83 分区从 16 MiB 开始 | 新 GPT，保留 16/128 MiB 起始位置 |
+| 分区 | GPT，FAT16 + ext4，16/128 MiB | MBR，首个 0x83 分区从 16 MiB 开始 | GPT，FAT16 从 16 MiB 开始，ext4 从 81 MiB 开始 |
 | 控制台 | 早期与内核可能换口 | 配置 ttyS0，U-Boot UART0 | 保留旧早期固件，Linux ttyS0 |
 | 加载地址 | 内置 kernel 0x680000，FDT 0x1f00000 | 二进制默认 kernel 0x2080000、FDT 0x1e00000、initrd 0x6000000，环境可改写 | 显式 0x800000、0x5000000、0x6000000 |
 

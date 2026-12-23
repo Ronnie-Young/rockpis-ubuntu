@@ -7,10 +7,31 @@ import zlib
 
 ids = dict(line.split('=',1) for line in Path('configs/ids').read_text().splitlines())
 img = Path('output')/(ids['IMAGE']+'.img')
-layout = gpt(img)
+layout = gpt(img, root_start=int(ids['ROOT_START']))
 require(layout['disk_guid'] == ids['DISK_GUID'], 'disk GUID')
 layout['early'] = verify_regions(img)
 with img.open('rb') as f:
+    boot = layout['boot']
+    f.seek(boot['start']*512)
+    bpb = f.read(512)
+    sector, cluster, reserved, nfats, entries = struct.unpack_from('<HBHBH', bpb, 11)
+    spf = struct.unpack_from('<H', bpb, 22)[0]
+    hidden, total = struct.unpack_from('<II', bpb, 28)
+    require(bpb[54:62] == b'FAT16   ' and (sector, cluster, nfats, entries) == (512, 4, 2, 512),
+            'FAT16 boot geometry')
+    require(hidden == boot['start'] and total == boot['end']-boot['start']+1, 'FAT16 GPT extent')
+    overhead = reserved + nfats*spf + entries*32//sector
+    require(overhead == 2048 and total-overhead == 32768*cluster, 'FAT16 usable capacity')
+    boot['data_bytes'] = (total-overhead)//cluster * cluster * sector
+    boot['metadata_bytes'] = overhead * sector
+    f.seek((boot['start'] + reserved)*sector)
+    table = f.read(spf*sector)
+    require(f.read(spf*sector) == table, 'FAT16 copies differ')
+    free = struct.unpack_from('<32768H', table, 4).count(0)
+    boot['free_bytes'] = free * cluster * sector
+    boot['used_bytes'] = boot['data_bytes'] - boot['free_bytes']
+    print(f"FAT16 /boot: {boot['used_bytes']/1048576:.2f} MiB used, "
+          f"{boot['free_bytes']/1048576:.2f} MiB free, {boot['data_bytes']/1048576:g} MiB total")
     for key, path in [('boot','work/boot.fat'), ('rootfs','work/root.ext4')]:
         part = layout[key]
         require(part['partuuid'] == ids['ROOT_PART' if key=='rootfs' else 'BOOT_PART'], 'PARTUUID')

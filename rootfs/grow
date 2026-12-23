@@ -2,6 +2,7 @@
 set -euo pipefail
 # Only the running, identified TF root. Never take a device argument.
 state=/var/lib/rockpis
+root_start=@ROOT_START@
 [[ ! -e $state/grown ]] || exit 0
 [[ $# == 0 ]] || exit 1
 id=$(findmnt -nro MAJ:MIN --target /)
@@ -14,7 +15,8 @@ d=${BASH_REMATCH[1]}
 part=${BASH_REMATCH[2]}
 disk=/dev/$d
 dev=/dev/$part
-[[ $part == "$d"p2 && $(cat "$p/start") == 262144 && $(cat "$p/partition") == 2 ]]
+[[ $part == "$d"p2 && $(cat "$p/start") == "$root_start" && $(cat "$p/partition") == 2 ]]
+[[ $(cat "$p/../${d}p1/start") == 32768 && $(cat "$p/../${d}p1/size") == "$((root_start-32768))" ]]
 [[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
 [[ $(blkid -s UUID -o value "$dev") == '@ROOT_UUID@' ]]
 [[ $(blkid -s PARTUUID -o value "${disk}p1") == '@BOOT_PART@' ]]
@@ -26,7 +28,7 @@ types=$(lsblk -nr -o TYPE "$disk")
 }
 [[ $(blockdev --getss "$disk") == 512 ]]
 sectors=$(blockdev --getsz "$disk")
-if (( $(cat "$p/size") + 262144 + 33 < sectors )); then
+if (( $(cat "$p/size") + root_start + 33 < sectors )); then
     sgdisk -e "$disk"
     if ! growpart --fudge 0 --update=auto "$disk" 2 > /run/rockpis-grow.log 2>&1; then
         cat /run/rockpis-grow.log
@@ -35,9 +37,9 @@ if (( $(cat "$p/size") + 262144 + 33 < sectors )); then
     partx -u -n 2 "$disk" || :
     udevadm settle --timeout=10 || :
 fi
-[[ $(cat "$p/start") == 262144 ]]
+[[ $(cat "$p/start") == "$root_start" ]]
 [[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
-(( $(cat "$p/size") + 262144 + 2048 + 33 >= sectors )) || exit 1
+(( $(cat "$p/size") + root_start + 2048 + 33 >= sectors )) || exit 1
 resize2fs "$dev"
 install -d -m 0755 "$state"
 touch "$state/grown"

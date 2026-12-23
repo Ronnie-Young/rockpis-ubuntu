@@ -112,7 +112,7 @@ install -m644 rockpis-*.service /etc/systemd/system/
 printf '[Unit]\nRequires=rockpis-provision.service\nAfter=rockpis-provision.service\n' >/etc/systemd/system/ssh.service.d/rockpis.conf
 printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=8M\nRuntimeMaxFileSize=2M\nRateLimitBurst=300\n' > /etc/systemd/journald.conf.d/10-rockpis.conf
 printf 'vm.swappiness=100\nvm.page-cluster=0\nvm.dirty_writeback_centisecs=1500\n' >/etc/sysctl.d/60-rockpis.conf
-printf 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=15%% 0 0\n' >> /etc/fstab
+printf 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=128M 0 0\n' >> /etc/fstab
 cat >/etc/apt/preferences.d/rockpis-boot <<'PINS'
 Package: linux-u-boot-* u-boot-* flash-kernel linux-image-* linux-generic linux-virtual armbian-*
 Pin: version *

@@ -21,7 +21,24 @@ GW2 已预装，直接在开发板执行 `sudo rockpis-check` 和 `sudo rockpis-
 
 默认执行只读检查。需要测试联网和读写时，在最后一条命令的 `"$f"` 后追加 ` --full`。报告直接显示在终端，末尾有 CHECK END 表示执行完毕。报告不会自动上传。
 
-GW2 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `2015bd14a95989648b6d085ef9eb760dd54848f321936ad392370ada403eee21`。
+本版 GW2 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `7105cb46715a82e07ce9bd45af55b0624730dd7454b55c00bbe7af658f9e2e7c`。
+
+## 核对 CPU 名称与容量
+
+在开发板执行 `sudo rockpis-check` 即可，无需安装监控软件。以下命令可对照检查结果。
+
+```bash
+ls -d /sys/devices/arm*
+df -B1 /tmp /boot /
+cat /proc/swaps
+lsblk -b -o NAME,SIZE,FSTYPE,MOUNTPOINTS
+```
+
+新卡的 `df -B1` 应报告 `/boot` 共 67108864 字节、`/tmp` 共 134217728 字节。512 MiB 板的 `/proc/swaps` 应显示 `/dev/zram0` 的 Size 为 262144 KiB，256 MiB 板则为 131072 KiB。`lsblk` 统计原始设备，还包括 FAT 元数据和交换区头页。验收脚本同时兼容旧卡，不会按新容量检查旧布局。
+
+本版应能看到 `/sys/devices/armv8_cortex_a35/type`。板端验收分别检查内核配置和驱动注册。若 PMU 未出现，用 `sudo journalctl -k -b | grep -iE 'pmu|perf'` 查看日志。不要放宽 perf 权限。
+
+镜像不含 btop，也没有写入它的配置。用户自行安装的 [btop 1.4.6](https://github.com/aristocratos/btop/blob/v1.4.6/src/linux/btop_collect.cpp#L391-L420) 优先从 `/proc/cpuinfo` 读取 `model name`。缺少该字段时，它使用 `/sys/devices` 下遍历到的第一个 `arm*` 名称。如果是 `armv8_cortex_a35`，预计显示 `Cortex A35`。SoC 型号可用 `tr '\0' '\n' < /proc/device-tree/compatible` 单独查看。PMU 注册和实际标题仍待上板验证。
 
 ## 两种检查分别做什么
 

@@ -31,6 +31,7 @@ python3 -B tests/test_board_check.py
 probe_sha=$(sha256sum scripts/check-rockpis.py | cut -d ' ' -f1)
 grep -Fq "$probe_sha" docs/BOARD_CHECK.md
 bash tests/grow.sh | tee "$report/grow.txt"
+bash tests/zram.sh | tee "$report/zram.txt"
 debugfs -R 'cat /usr/lib/rockpis/boot.sha256' "$root" > work/check/boot.sha256
 (cd work/check && sha256sum Image boot.scr initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb) \
     | cmp - work/check/boot.sha256
@@ -38,11 +39,15 @@ echo 'PASS five FAT boot files match the build manifest in ext4'
 dt=work/check/rockchip/rk3308-rock-pi-s.dtb
 cmp "$dt" "$k/rk3308-rock-pi-s.dtb"
 cmp work/check/Image "$k/Image"
+grep -aFq 'armv8_cortex_a35' work/check/Image
 cmp work/check/initrd.img work/initrd.img
 if [[ ${SDNAND:-0} = 1 ]]; then test -f work/check/sdnand.on; else test ! -f work/check/sdnand.on; fi
 dtc -q -I dtb -O dts "$dt" >"$report/board.dts"
 for d in work/check/rockchip/*.dtb; do
     [[ $(fdtget "$d" / compatible) == 'radxa,rockpis rockchip,rk3308' ]]
+    [[ $(fdtget -t s "$d" /arm-pmu compatible) == arm,cortex-a35-pmu ]]
+    [[ $(fdtget -t u "$d" /arm-pmu interrupts) == '0 83 4 0 84 4 0 85 4 0 86 4' ]]
+    [[ $(fdtget -d okay "$d" /arm-pmu status) == okay ]]
     [[ $(fdtget "$d" /chosen stdout-path) == 'serial0:1500000n8' ]]
     [[ $(fdtget "$d" /aliases serial0) == /serial@ff0a0000 ]]
     [[ $(fdtget "$d" /aliases mmc1) == /mmc@ff480000 ]]
@@ -93,10 +98,15 @@ done
 debugfs -R 'cat /etc/fstab' "$root" > "$report/fstab"
 grep -F "UUID=$ROOT_UUID / ext4" "$report/fstab"
 grep -F "UUID=$BOOT_UUID /boot vfat" "$report/fstab"
+grep -Fx 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=128M 0 0' "$report/fstab"
+debugfs -R 'cat /usr/lib/rockpis/grow' "$root" >work/check/grow
+grep -Fx "root_start=$ROOT_START" work/check/grow
+debugfs -R 'cat /usr/lib/rockpis/zram' "$root" | cmp - rootfs/zram
 debugfs -R 'cat /usr/lib/os-release' "$root" | grep -E '^VERSION_ID="?26[.]04"?$'
 debugfs -R 'cat /var/lib/dpkg/status' "$root" > work/check/dpkg-status
 debugfs -R 'ls -p /usr/bin' "$root" > work/check/bin-list
 grep -Fq '/lsblk/' work/check/bin-list
+grep -Fq '/getconf/' work/check/bin-list
 cmp "$r/var/lib/dpkg/status" work/check/dpkg-status
 if grep -Fxq 'Package: btop' work/check/dpkg-status || grep -Fq '/btop/' work/check/bin-list; then
     echo 'Unexpected btop in the public image' >&2

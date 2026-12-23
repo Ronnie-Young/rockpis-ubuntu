@@ -52,8 +52,10 @@ def filehash(path, algorithm='sha256'):
     return h.hexdigest()
 
 
-def gpt(path):
+def gpt(path, *, root_start=262144):
+    # The default is the original Radxa layout. Never infer it from input bytes.
     n = path.stat().st_size // 512
+    require(32768 < root_start <= n-34, 'root partition boundary')
     require(n * 512 == path.stat().st_size, 'sector alignment')
     with path.open('rb') as f:
         mbr = f.read(512)
@@ -75,8 +77,8 @@ def gpt(path):
         require(not any(data[256:]), 'unexpected partition')
         parts = {}
         for i, (name, begin, end, typ) in enumerate([
-            ('boot', 32768, 262143, 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b'),
-            ('rootfs', 262144, last, '0fc63daf-8483-4772-8e79-3d69d8477de4')]):
+            ('boot', 32768, root_start-1, 'c12a7328-f81f-11d2-ba4b-00a0c93ec93b'),
+            ('rootfs', root_start, last, '0fc63daf-8483-4772-8e79-3d69d8477de4')]):
             entry = data[i*128:(i+1)*128]
             require(entry[56:].decode('utf-16le').rstrip('\0') == name, name)
             require(str(uuid.UUID(bytes_le=entry[:16])) == typ, 'GPT type')

@@ -24,7 +24,10 @@ def seed_offset(f, name='rock.pub'):
         raise ValueError('Expected ROCK Pi S FAT16 boot volume')
     sector, cluster, reserved, nfats, count = struct.unpack_from('<HBHBH', b, 11)
     spf = struct.unpack_from('<H', b, 22)[0]
-    if (sector, cluster, nfats, count) != (512, 4, 2, 512):
+    total = struct.unpack_from('<I', b, 32)[0]
+    # Use the FAT volume's own end, including on legacy 112 MiB images.
+    if ((sector, cluster, nfats, count) != (512, 4, 2, 512) or not 0 < total <= 112*2048
+            or not reserved or not spf or reserved + spf*nfats + 32 >= total):
         raise ValueError('Unsupported FAT geometry')
     start = OFFSET + (reserved + spf*nfats)*sector
     f.seek(start)
@@ -33,7 +36,7 @@ def seed_offset(f, name='rock.pub'):
         if root[i:i+11] == SEEDS[name]:
             first, size = struct.unpack_from('<HI', root, i+26)
             pos = start + len(root) + (first-2)*2048
-            if first < 2 or size != 2048 or pos + 2048 > 128*1024*1024:
+            if first < 2 or size != 2048 or pos + 2048 > OFFSET + total*sector:
                 raise ValueError('Unsafe seed location')
             f.seek(pos)
             if f.read(2048) != b' '*2047+b'\n':
