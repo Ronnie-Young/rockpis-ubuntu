@@ -143,7 +143,10 @@ jobs:
           sha256sum --check output/kernel/inputs.sha256
           (cd output/kernel && sha256sum --quiet --check files.sha256)
           (cd output/kernel/patches && sha256sum --check -) < manifests/patches.sha256
-          mkdir -p cache/stock cache/ref
+          # Create the report directory as the runner before the privileged build.
+          mkdir -p cache/stock cache/ref output/reports
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf '%s\n' "$GITHUB_SHA" > output/reports/source-commit.txt
           sudo ./build.sh prepare
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -163,7 +166,7 @@ jobs:
         run: sudo env SDNAND="$SDNAND" LED_MODE="$LED_MODE" ./build.sh assemble
       - name: Record verification results and package versions
         run: |
-          printf '%s\n' "$GITHUB_SHA" > output/reports/source-commit.txt
+          test "$(cat output/reports/source-commit.txt)" = "$GITHUB_SHA"
           cat output/reports/{baseline.txt,gateway-tests.txt,v2raya-version.txt,runner-netns.txt}
           cat output/reports/{RESULT.txt,release,compiler,layout.json,led-tests.txt,hardware-tests.txt,ssh-tests.txt,grow.txt,raw.sha256,downloads.sha256}
           echo '::group::System packages and services'
