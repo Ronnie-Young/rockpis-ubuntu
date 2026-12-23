@@ -21,6 +21,10 @@ if [[ ! -f "$src/.prepared" || $(cat "$src/.prepared") != "$fingerprint" ]]; the
     rm -rf -- "$src"
     mkdir -p "$src"
     tar -xf "cache/linux-$version.tar.xz" --strip-components=1 -C "$src"
+    test -s "$src/Makefile" && test -x "$src/scripts/kconfig/merge_config.sh" || {
+        echo "Unexpected Linux archive layout in $src" >&2
+        exit 1
+    }
     while read -r _ file; do patch -d "$src" -p1 --batch --fuzz=0 < "cache/$file"; done < manifests/patches.sha256
     cat dts/v13.dtsi >> "$src/arch/arm64/boot/dts/rockchip/rk3308-rock-pi-s.dts"
     cp configs/kernel.conf "$src/.config"
@@ -72,6 +76,12 @@ rm -rf -- "$out/usbip"
 cp -a "$src/tools/usb/usbip" "$out/"
 cp "$src/COPYING" "$out/"
 cp -a "$src/LICENSES" "$out/"
+# The ARM64 assembly runner has only this tarball, never the compiler's cache.
+mkdir -p "$out/patches"
+while read -r _ file; do
+    cp "cache/$file" "$out/patches/$file"
+done < manifests/patches.sha256
+(cd "$out/patches" && sha256sum --check -) < manifests/patches.sha256
 "${CROSS_COMPILE:-}gcc" --version > "$out/compiler"
 sha256sum "${inputs[@]}" > "$out/inputs.sha256"
 (cd "$out" && find . -type f ! -name files.sha256 -print0 | sort -z | xargs -0 sha256sum >../kernel.sha256)

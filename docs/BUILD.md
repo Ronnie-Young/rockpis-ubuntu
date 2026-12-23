@@ -16,6 +16,10 @@ Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 
 
 ## 外设与工具
 
+板端检查脚本和网关工具的回归测试在交叉编译前、整盘验证时各运行一次。ext4 测试模拟真实分区读取，区分文件系统的 UUID 和 GPT 的 GUID 字节序，覆盖在线扩容后的块数、越界、短读和设备号不符。
+
+三份 RK3308 补丁随 `kernel.tar` 放在 `kernel/patches/`。交叉编译后、ARM64 解包后以及生成验证包时分别按 `manifests/patches.sha256` 核对。ARM64 打包机无需访问编译机的下载缓存。
+
 内核任务检查 [必需配置](../configs/required)，用 `DTC_FLAGS=-@` 保留设备树符号，将同一校验过的 Linux 源码中的 tools/usb/usbip 交给 ARM64 任务。[装配脚本](../scripts/hardware.sh) 用运行器的 autotools、libtool 和 libudev-dev 编译 usbip 和 usbipd，目标系统保留运行库。GPIO、I²C、SPI、IIO、ALSA、传感器和设备树工具由 Ubuntu 安装。软件包清单和编译工具版本在当次工作流日志中。
 
 [生成脚本](../scripts/overlays.py) 从同一份[配置表](../hardware/profiles.py)生成 DTBO。板端用 fdtoverlay 合并成完整 DTB，以兼容旧 U-Boot，默认不合并。每次装配由 [verify.sh](../scripts/verify.sh) 从 FAT 和 ext4 回读检查，执行[外设测试](../tests/hardware.py)。修改内核选项、BSP 或引脚配置后要完整重跑。仅运行 kernel 任务不能覆盖打包和外设测试。

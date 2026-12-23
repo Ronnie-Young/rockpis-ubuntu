@@ -12,7 +12,8 @@ cp "$k"/{config.rc3,config.diff,baseline.txt,gateway.required} "$out/"
 cp configs/gateway.{config,modules} manifests/{patches,v2raya}.sha256 "$out/"
 cp docs/GATEWAY.md scripts/check-rockpis.py gateway/{rockpis-gateway,rockpis-gateway-check,rockpis-gateway-test,guard.nft} "$out/"
 cp tests/gateway-https.sh "$out/"
-while read -r _ patch; do cp "cache/$patch" "$out/"; done < manifests/patches.sha256
+while read -r _ patch; do cp "$k/patches/$patch" "$out/"; done < manifests/patches.sha256
+(cd "$out" && sha256sum --check patches.sha256)
 cp gateway/extract-backup "$out/"
 cp "$k/rk3308-rock-pi-s.dtb" "$out/"
 sha256sum "$k/Image" "$k/rk3308-rock-pi-s.dtb" work/initrd.img > "$out/gateway-boot.sha256"

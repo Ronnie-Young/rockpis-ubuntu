@@ -107,7 +107,10 @@ class BoardCheck(unittest.TestCase):
         dev = os.makedev(179, 10)
         sb = bytearray(1024)
         sb[56:58] = b'\x53\xef'
-        sb[104:120] = uuid.UUID(b.ROOT_UUID).bytes_le
+        # ext4 stores the UUID in canonical byte order. Only the GPT fixture
+        # above uses bytes_le. os.pread returns a new immutable bytes object.
+        fsid = uuid.UUID(b.ROOT_UUID)
+        sb[104:120] = fsid.bytes
         struct.pack_into('<I', sb, 24, 2)
         struct.pack_into('<I', sb, 4, 3856763)
         with patch.object(b, 'os', O_RDONLY=os.O_RDONLY, O_NOFOLLOW=os.O_NOFOLLOW,
@@ -117,17 +120,23 @@ class BoardCheck(unittest.TestCase):
             device.open.return_value = 81
             device.fstat.return_value.st_mode = b.stat.S_IFBLK
             device.fstat.return_value.st_rdev = dev
-            device.pread.return_value = sb
+            device.pread.return_value = bytes(sb)
             self.assertEqual(b.root_blocks(node, sectors), 3856763)
             device.stat.assert_called_once_with('/')
             device.open.assert_called_once_with('/dev/mmcblk1p2', os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
             device.pread.assert_called_once_with(81, 1024, 1024)
             device.close.assert_called_once_with(81)
+            sb[104:120] = fsid.bytes_le
+            device.pread.return_value = bytes(sb)
+            with self.assertRaisesRegex(b.CheckError, 'ext4 超级块不匹配'):
+                b.root_blocks(node, sectors)
+            sb[104:120] = fsid.bytes
             for count in (393216, 3856764):
                 struct.pack_into('<I', sb, 4, count)
+                device.pread.return_value = bytes(sb)
                 with self.assertRaisesRegex(b.CheckError, str(count)):
                     b.root_blocks(node, sectors)
-            device.pread.return_value = sb[:500]
+            device.pread.return_value = bytes(sb[:500])
             with self.assertRaisesRegex(b.CheckError, '短读'):
                 b.root_blocks(node, sectors)
             device.fstat.return_value.st_rdev = os.makedev(179, 8)

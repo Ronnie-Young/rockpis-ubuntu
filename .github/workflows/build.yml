@@ -55,9 +55,10 @@ jobs:
         with:
           persist-credentials: false
       - id: inputs
-        name: Check gateway helpers and compute kernel key
+        name: Test board and gateway helpers before building Linux
         shell: bash
         run: |
+          python3 -B tests/test_board_check.py
           python3 -B tests/test_gateway.py
           bash -n tests/gateway-https.sh
           echo "key=arm64-cross-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','configs/kernel.conf','configs/gateway.*','configs/required','dts/**','manifests/patches.sha256') }}" >> "$GITHUB_OUTPUT"
@@ -141,6 +142,7 @@ jobs:
           tar -xf output/kernel.tar -C output
           sha256sum --check output/kernel/inputs.sha256
           (cd output/kernel && sha256sum --quiet --check files.sha256)
+          (cd output/kernel/patches && sha256sum --check -) < manifests/patches.sha256
           mkdir -p cache/stock cache/ref
           sudo ./build.sh prepare
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
