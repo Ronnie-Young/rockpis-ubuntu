@@ -35,7 +35,19 @@ free -m
 
 ### 2. 保留主路由 DHCP，只改开发板
 
-以下为示例。把 `BOARD` 换成已从 DHCP 池排除的板端 IPv4 地址，`PREFIX` 和 `ROUTER` 换成本网络参数。不要占用已分配的地址。检查主路由静态租约，按新卡实际 MAC 更新旧卡绑定。断开可能竞争默认路由的第二条连接。本程序只处理原有 Ethernet UUID 和 stable MAC，检测到其他有线配置会停止。ARP 探测不能排除离线设备占用。
+只需固定管理地址时，可在主路由为本卡当前的有线 MAC 保留 DHCP 地址，无需启用网关。下文适用于计划让开发板承担网关的情况。**确认静态地址会同时打开 IPv4 转发和防火墙。** 请从同一 IPv4 子网经板载有线网口操作，确认后新建的 SSH 连接将受此限制。先保持其他客户端的网关和 DNS 不变。
+
+先检查连接配置。这一步只查询 NetworkManager，不修改地址或启动服务。
+
+```bash
+sudo rockpis-gateway check-profile
+```
+
+原始 rc4 镜像中的工具没有这个子命令，可能在 `prepare` 阶段误报“存在其他有线配置”。[NetworkManager 的连接列表](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html)包括未激活的配置。镜像为 USB Gadget 预装的 `usb0` 配置也属于以太网。保留该配置，更新板端 `/usr/sbin/rockpis-gateway` 即可，无需替换内核、模块或设备树。
+
+修订版要求 `end0` 使用原有 Ethernet UUID 和 stable MAC。只额外允许一条未激活、名称为 `ROCK Pi S USB gadget`、绑定 `usb0` 且 IPv4 和 IPv6 均为 `link-local` 和 `never-default=yes` 的配置。其他有线配置仍会触发保护。如检查失败，在板端运行 `sudo nmcli -f NAME,UUID,TYPE,DEVICE connection show` 核对。不要删除当前 SSH 使用的连接。
+
+以下为示例。把 `BOARD` 换成已从 DHCP 池排除的板端 IPv4 地址，`PREFIX` 换成本网络的前缀长度，`ROUTER` 换成当前 DHCP 网关。确认主路由能提供 DNS 服务。请先核对已有租约和静态设备，ARP 探测不能排除离线设备占用。
 
 ```bash
 BOARD=10.4.0.2

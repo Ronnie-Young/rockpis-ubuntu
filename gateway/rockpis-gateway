@@ -69,9 +69,21 @@ def render(lan, template):
 def profile():
     require(run('nmcli', '-g', 'GENERAL.CON-UUID', 'device', 'show', IFACE) == PROFILE,
             'end0 没有使用镜像自带的 Ethernet 连接，拒绝修改')
-    rows = run('nmcli', '-t', '-f', 'UUID,TYPE', 'connection', 'show').splitlines()
-    require([r.split(':')[0] for r in rows if r.endswith((':ethernet', ':802-3-ethernet'))] == [PROFILE],
-            '存在其他有线配置，请先排除冲突')
+    rows = run('nmcli', '-t', '-f', 'UUID,TYPE,DEVICE', 'connection', 'show').splitlines()
+    wired = [(uid, dev) for uid, kind, dev in (row.split(':', 2) for row in rows)
+             if kind in ('ethernet', '802-3-ethernet')]
+    require(wired.count((PROFILE, IFACE)) == 1, '无法唯一确认 end0 的有线连接')
+    wired.remove((PROFILE, IFACE))
+    # The factory usb0 keyfile has no fixed UUID. Check its effective settings.
+    if wired:
+        require(len(wired) == 1, '存在多个额外的有线配置，请先排除冲突')
+        uid, device = wired[0]
+        require(uid and uid != PROFILE and device in ('', '--'), '存在其他活动有线连接或重复 UUID')
+        fields = ('connection.id,connection.interface-name,ipv4.method,ipv4.never-default,'
+                  'ipv6.method,ipv6.never-default')
+        usb = run('nmcli', '-g', fields, 'connection', 'show', 'uuid', uid).splitlines()
+        require(usb == ['ROCK Pi S USB gadget', 'usb0', 'link-local', 'yes', 'link-local', 'yes'],
+                '额外的有线配置与预装 USB 本地连接不符，请先排除冲突')
     require(run('nmcli', '-g', '802-3-ethernet.cloned-mac-address', 'con', 'show', PROFILE) == 'stable',
             '已有其他 MAC 策略，拒绝覆盖')
 
@@ -222,13 +234,17 @@ def main():
     trial = sub.add_parser('prepare', help='try a private IPv4 CIDR and router for 180 seconds')
     trial.add_argument('address')
     trial.add_argument('router')
+    sub.add_parser('check-profile', help='check the wired profiles without changing networking')
     for action in ('confirm', 'rollback', 'activate', 'deactivate', 'preflight', 'expire', 'apply-trial'):
         sub.add_parser(action)
     args = parser.parse_args()
     require(os.geteuid() == 0 and os.uname().release == '6.18.70-rockpis-v13-gw2',
             '需要在 GW2 板端使用 sudo 执行')
     os.umask(0o077)
-    if args.action == 'preflight':
+    if args.action == 'check-profile':
+        profile()
+        print('[PASS] end0 有线连接检查通过，未修改网络')
+    elif args.action == 'preflight':
         current(*read(LAN))
         require(ACTIVE.exists() and GUARD in tables(), '缺少网关保护')
         clean_policy()
