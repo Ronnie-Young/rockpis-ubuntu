@@ -1,5 +1,13 @@
 # 验证记录
 
+## rc6 实机反馈与后续修复
+
+板主使用 rc6 在早期 V1.3 上完成有线 SSH 登录。`rockpis-check --full` 给出 44 PASS、0 FAIL、2 WARN、1 SKIP、3 MANUAL。引导区、GPT、ext4 扩容、TF 直接读写、Ubuntu 归档签名和有线 DHCP 通过。`/boot` 共 64 MiB，剩余 37.69 MiB。`/tmp` 共 128 MiB，zram 交换区 256 MiB。磁盘计数符合预期，灯光颜色和长期稳定性仍需观察。
+
+驱动测试 22 项通过，含隔离的 WireGuard 和临时 exFAT 镜像读写。网关测试在网络命名空间内通过 TCP/UDP TPROXY、两种 53 端口重定向及 Socket 匹配。未接入 UVC 设备。Wi-Fi MAC 警告仍在，未验无线重连。
+
+内核报告 Cortex-A35 PMU 已启用并提供 7 个计数器。旧版验收遗漏平台子目录导致误报。另一次单网口试配中，临时地址已经可登录，确认阶段却没有成功标记。之后板端恢复 DHCP，未写入网关配置。日志未记录首次试配失败的细节。rc7 增加地址和路由复查、失败阶段记录与 `--expect ready`。新版本的地址确认、重启持久性、真实客户端 DNS 和代理出站仍需上板验证。
+
 ## 已取得的证据
 
 - Radxa 原件的 MD5、独立 SHA256、679 段 bmap、主备 GPT CRC、分区边界和引导区间隙均通过。DDR、miniloader 与 BL31 两段逐字节匹配，原始配置、内核、DTB、overlay、initrd 已提取。参见[启动链报告](BOOT_ANALYSIS.md)。

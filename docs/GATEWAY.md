@@ -56,12 +56,15 @@ ROUTER=10.4.0.1
 sudo rockpis-gateway prepare "$BOARD/$PREFIX" "$ROUTER"
 ```
 
-5 秒后只临时改变 end0。使用新地址重新 SSH 登录，在 180 秒内执行下面两条命令。超时由 systemd 重新激活原 DHCP 连接，确认前重启也回到原连接。若无新地址，检查 `journalctl -u rockpis-address-trial -u rockpis-dhcp-rollback` 和主路由租约，不要反复添加新连接。
+5 秒后临时切换 end0。从新地址重新 SSH 登录，在启动试配起 180 秒内执行确认。两个阶段的检查含义不同。`--expect stopped` 用于检查代理停用，允许尚在 DHCP 阶段。rc7 新增的 `--expect ready` 还要求已经保存静态配置、启用网关保护及 IPv4 转发，适合在启动 v2rayA 之前使用。
 
 ```bash
-sudo rockpis-gateway confirm
-sudo rockpis-gateway-check --expect stopped
+sudo rockpis-gateway confirm && sudo rockpis-gateway-check --expect ready
 ```
+
+[NetworkManager 的设备修改](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html) 只改变当前连接的运行参数。看到 `proto static` 时，持久化可能还未完成。rc7 保留 IPv4 地址冲突检测，试配只应用一次，随后用 15 秒窗口复查唯一地址和默认网关，再复核连接身份。确认时会再次核验并探测上游。不要手工创建 `.applied`、停回退计时器或单独强制开启转发。
+
+确认未通过时，请保持客户端使用主路由。超时或确认前重启会恢复原 DHCP 连接，SSH 可能中断。重新查询主路由的租约并登录。可查 `sudo journalctl -b -u rockpis-address-trial.service -u rockpis-dhcp-rollback.service --no-pager`。即使临时服务没有留下日志，rc7 也会将试配过程中捕获的错误阶段保存在 `/run/rockpis-gateway.trial-error`，下次试配或重启时清除。`sudo rockpis-gateway-check` 会打印这条记录。若持久化已经完成但防护服务启动失败，另查 `sudo journalctl -b -u rockpis-gateway.service --no-pager`。
 
 确认后只修改这个 UUID 的 IPv4 属性，静态参数保存在本机 `/etc/rockpis-gateway/lan`。重新执行同一配置不会叠加连接。唯一 IPv4 默认路由经 end0 到上游，板端原始解析器使用主路由。不要让主路由再把上游 DNS 指回开发板。先保持其他客户端使用原网关，最后只选一台测试机。
 

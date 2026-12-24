@@ -15,6 +15,8 @@ PROFILE = 'a0721f12-a657-4af0-8854-e09f339cc349'
 BASE = Path('/usr/lib/rockpis/gateway')
 LAN = Path('/etc/rockpis-gateway/lan')
 TRIAL = Path('/run/rockpis-gateway.trial')
+APPLIED = Path('/run/rockpis-gateway.applied')
+TRIAL_ERROR = Path('/run/rockpis-gateway.trial-error')
 ACTIVE = Path('/run/rockpis-gateway.active')
 TIMER = 'rockpis-dhcp-rollback'
 GUARD = 'rockpis_guard'
@@ -96,11 +98,22 @@ def route():
 
 def addresses():
     rows = json.loads(run('ip', '-j', '-4', 'address', 'show', 'dev', IFACE, 'scope', 'global'))
-    return [f"{a['local']}/{a['prefixlen']}" for dev in rows for a in dev['addr_info']]
+    return [f"{a['local']}/{a['prefixlen']}" for dev in rows for a in dev.get('addr_info', [])]
 
 
-def current(lan, gw):
-    require(addresses() == [str(lan)] and route() == str(gw), '实际地址或唯一默认路由未匹配')
+def current(lan, gw, *, wait=0):
+    # A successful NM Reapply can precede IPv4 conflict detection and route
+    # installation. Only retry read-only observations, never the address change.
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            require(addresses() == [str(lan)], 'end0 的实际 IPv4 地址未匹配')
+            require(route() == str(gw), 'end0 的默认网关未匹配')
+            break
+        except (ValueError, subprocess.CalledProcessError):
+            if not wait or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
     profile()
 
 
@@ -136,7 +149,8 @@ def prepare(lan, gw):
     run('nft', '-c', '-f', '-', data=render(lan, (BASE / 'guard.nft').read_text()))
     if str(lan.ip) not in [s.split('/')[0] for s in addresses()]:
         run('arping', '-D', '-I', IFACE, '-c', '3', '-w', '5', str(lan.ip))
-    Path('/run/rockpis-gateway.applied').unlink(missing_ok=True)
+    APPLIED.unlink(missing_ok=True)
+    TRIAL_ERROR.unlink(missing_ok=True)
     save(TRIAL, lan, gw)
     try:
         run('systemd-run', '--unit=' + TIMER, '--collect', '--on-active=180s',
@@ -147,16 +161,19 @@ def prepare(lan, gw):
         TRIAL.unlink(missing_ok=True)
         raise
     print(f'5 秒后试用 {lan}，请从新地址 SSH 登录，180 秒内执行 sudo rockpis-gateway confirm。')
-    print('超时、试配失败或确认前重启均退回原连接。')
+    print('未确认时，180 秒回退计时器会恢复 DHCP。确认前重启也会使用原连接。')
 
 
 def switch(action):
     if action == 'confirm' and LAN.exists() and not TRIAL.exists():
         current(*read(LAN))
     elif action == 'confirm':
+        require(TRIAL.is_file(), '没有待确认的地址，请检查是否已恢复 DHCP')
+        if TRIAL_ERROR.is_file():
+            raise ValueError('试配未通过，等待自动回退。'+TRIAL_ERROR.read_text().strip())
+        require(APPLIED.is_file(), '尚无成功标记，请等待试配服务完成。超时会自动回退 DHCP')
         lan, gw = read(TRIAL)
         current(lan, gw)
-        require(Path('/run/rockpis-gateway.applied').exists(), '请等待试配完成')
         run('arping', '-I', IFACE, '-c', '1', '-w', '3', str(gw))
         save(LAN, lan, gw)
         try:
@@ -165,17 +182,34 @@ def switch(action):
             LAN.unlink(missing_ok=True)
             raise
         TRIAL.unlink()
+        APPLIED.unlink(missing_ok=True)
         subprocess.run(['systemctl', 'stop', TIMER + '.timer'], check=False)
     elif not TRIAL.exists():
         return
     elif action == 'apply-trial':
-        profile()
-        run('nmcli', 'device', 'modify', IFACE, *manual(*read(TRIAL)))
-        current(*read(TRIAL))
-        Path('/run/rockpis-gateway.applied').touch()
+        lan, gw = read(TRIAL)
+        # Keep the last failed stage in RAM even if the transient unit's
+        # journal is unavailable. Never save command output or credentials.
+        stage = '检查有线连接'
+        try:
+            profile()
+            stage = 'NetworkManager 临时切换地址'
+            run('nmcli', 'device', 'modify', IFACE, *manual(lan, gw))
+            stage = '核验临时地址和默认路由'
+            current(lan, gw, wait=15)
+            stage = '记录试配完成'
+            APPLIED.touch()
+        except (ValueError, OSError, subprocess.SubprocessError) as exc:
+            if isinstance(exc, subprocess.CalledProcessError):
+                reason = f'{exc.cmd[0]} 退出码 {exc.returncode}'
+            else:
+                reason = str(exc) if type(exc) is ValueError else type(exc).__name__
+            TRIAL_ERROR.write_text(f'{stage}失败，{reason}\n')
+            raise
         return
     else:
         TRIAL.unlink()
+        APPLIED.unlink(missing_ok=True)
         run('nmcli', '-w', '35', 'con', 'up', PROFILE, 'ifname', IFACE)
         return
     # The lock is released before starting services, whose own commands run separately.
@@ -245,6 +279,7 @@ def main():
         profile()
         print('[PASS] end0 有线连接检查通过，未修改网络')
     elif args.action == 'preflight':
+        require(LAN.is_file() and not TRIAL.exists(), '尚未确认静态地址和网关保护')
         current(*read(LAN))
         require(ACTIVE.exists() and GUARD in tables(), '缺少网关保护')
         clean_policy()

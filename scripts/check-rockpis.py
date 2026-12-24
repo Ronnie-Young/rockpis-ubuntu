@@ -177,16 +177,14 @@ def cpu():
         result('WARN', '未发现 CPU 调频策略')
 
 
-def arm_pmu(devices=Path('/sys/devices')):
-    # Keep directory iteration order. Some programs use only the first arm* entry.
-    names = [p.name for p in devices.iterdir() if p.name.startswith('arm')]
-    expected = 'armv8_cortex_a35'
-    if expected not in names or not (devices/expected/'type').is_file():
-        result('WARN', 'ARM PMU', '未发现已注册的 Cortex-A35 PMU，请检查内核启动日志')
-    else:
-        result('PASS', 'ARM PMU', str(devices/expected))
-        if names[0] != expected:
-            result('WARN', 'CPU 名称', '第一个 arm* 设备为 '+names[0]+'，监控工具可能选错名称')
+def arm_pmu(devices=Path('/sys/bus/event_source/devices')):
+    # The PMU belongs to a platform device on RK3308. The perf bus exposes
+    # it by name regardless of where the parent sits under /sys/devices.
+    pmu = devices/'armv8_cortex_a35'
+    if not (pmu/'type').is_file() or not read(pmu/'type').isdigit():
+        result('WARN', 'ARM PMU', '未找到 Cortex-A35 PMU 的有效事件源，请检查内核启动日志')
+        return
+    result('PASS', 'ARM PMU', str(pmu.resolve(strict=True)))
 
 
 def memory():

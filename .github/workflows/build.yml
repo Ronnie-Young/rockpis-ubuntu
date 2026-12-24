@@ -373,7 +373,9 @@ jobs:
           {
             printf '适用早期 Radxa ROCK Pi S V1.3（RK3308）。%s。\n\n' "$STORAGE"
             printf 'Ubuntu 26.04.1 LTS ARM64 Minimal · GW2，Linux %s。已通过构建与静态验证，等待实机测试。\n\n' "$KERNEL"
-            echo "新增 exFAT、WireGuard、USB 网卡等驱动。内置 v2rayA 2.5.18，网关和面板默认停用。有线网络默认 DHCP。详见[网关与回滚说明]($repo/blob/$GITHUB_SHA/docs/GATEWAY.md)。"
+            echo "固定 IP 试配会等待地址和默认路由就绪，保留 180 秒自动回退，并记录失败阶段。修正 [Cortex-A35 PMU 验收]($repo/blob/$GITHUB_SHA/docs/BOARD_CHECK.md)的误报。沿用 rc6 的内核和分区布局，未预装 btop。"
+            echo
+            echo "有线网络默认 DHCP。内置 v2rayA 2.5.18，网关和面板默认停用。详见[网关与回滚说明]($repo/blob/$GITHUB_SHA/docs/GATEWAY.md)。"
             echo
             echo "1. 下载下方的 \`.img.xz\`，核对 SHA256，用 balenaEtcher 直接烧录到备用 TF 卡，保留原卡。"
             echo "2. 在可信隔离网络接入网线，上电后从路由器查询 rockpis 的 IP。执行 \`ssh -t rock@设备IP\`。"
@@ -381,7 +383,7 @@ jobs:
             printf "4. 运行 \`sudo set-leds\` 切换八种 LED 预设。此镜像的初始模式为 \`%s\`。\n\n" "$LED_MODE"
             echo "5. 用 \`sudo set-hardware\` 配置[排针、传感器和 USB]($repo/blob/$GITHUB_SHA/docs/PERIPHERALS.md)。USB Gadget 和 USB/IP 默认关闭，外设待实机验证。"
             echo "6. 登录后运行 \`sudo rockpis-check\` 和 \`sudo rockpis-gateway-check --expect stopped\`。驱动测试见 [GW2 验收说明]($repo/blob/$GITHUB_SHA/docs/GW2.md)。"
-            echo "7. 已启用 Cortex-A35 PMU，未预装 btop。新版调整了 FAT 和根分区边界，请用备用卡。见[容量和 CPU 验收说明]($repo/blob/$GITHUB_SHA/docs/BOARD_CHECK.md)。"
+            echo "7. 如需网关，按说明试配固定 IP。从新地址登录，在试配开始后 180 秒内执行 \`sudo rockpis-gateway confirm\`。成功后执行 \`sudo rockpis-gateway-check --expect ready\`，通过后再配置 v2rayA。"
             echo
             printf 'SHA256\n\n    %s  %s\n\n' "$SHA256" "$FILE"
             printf '[烧录说明](%s/blob/%s/docs/FLASHING.md) · [组件来源](%s/blob/%s/manifests/SOURCES.md) · [构建记录](%s/actions/runs/%s)\n' \

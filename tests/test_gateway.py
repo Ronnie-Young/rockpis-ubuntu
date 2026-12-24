@@ -1,4 +1,5 @@
 """Offline regression tests. Never modify the runner's network or load target modules."""
+from contextlib import contextmanager
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
@@ -9,7 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -148,15 +149,128 @@ class Gateway(unittest.TestCase):
                 gw.prepare(lan, router)
                 run.assert_not_called()
 
-    def test_timeout(self):
+    @contextmanager
+    def trial_files(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / 'trial'
-            path.write_text('10.4.0.2/24 10.4.0.1\n')
-            with patch.object(gw, 'TRIAL', path), patch.object(gw, 'run') as run:
-                gw.switch('expire')
-                gw.switch('expire')
-                run.assert_called_once_with('nmcli', '-w', '35', 'con', 'up', gw.PROFILE, 'ifname', 'end0')
-                self.assertFalse(path.exists())
+            files = {name: Path(tmp)/name for name in ('LAN', 'TRIAL', 'APPLIED', 'TRIAL_ERROR')}
+            with patch.multiple(gw, **files), patch.multiple(check, **files):
+                data = gw.network('10.4.0.2/24', '10.4.0.1')
+                gw.save(gw.TRIAL, *data)
+                yield data
+
+    def test_address_snapshot_during_reapply(self):
+        with patch.object(gw, 'run', side_effect=[
+                '[{"ifname":"end0"}]', '[{"addr_info":[]}]',
+                '[{"addr_info":[{"local":"10.4.0.2","prefixlen":24}]}]']):
+            self.assertEqual(gw.addresses(), [])
+            self.assertEqual(gw.addresses(), [])
+            self.assertEqual(gw.addresses(), ['10.4.0.2/24'])
+
+    def test_trial_waits_for_address_then_route_before_confirming(self):
+        with self.trial_files() as (lan, router), patch.object(gw, 'run') as run, \
+             patch.object(gw, 'profile'), patch.object(gw.time, 'sleep') as sleep, \
+             patch.object(gw, 'addresses', side_effect=[[], ['10.4.0.20/24'], [str(lan)], [str(lan)], [str(lan)]]), \
+             patch.object(gw, 'route', side_effect=[ValueError('no route'), str(router), str(router)]), \
+             patch.object(gw.subprocess, 'run') as timer:
+            gw.switch('apply-trial')
+            run.assert_called_once_with('nmcli', 'device', 'modify', 'end0', *gw.manual(lan, router))
+            self.assertEqual(sleep.call_count, 3)
+            self.assertTrue(gw.APPLIED.is_file())
+            self.assertFalse(gw.LAN.exists())
+            timer.assert_not_called()
+            self.assertTrue(gw.switch('confirm'))
+            self.assertEqual(gw.read(gw.LAN), (lan, router))
+            self.assertFalse(gw.TRIAL.exists() or gw.APPLIED.exists())
+            self.assertEqual(run.call_args_list[1:], [
+                call('arping', '-I', 'end0', '-c', '1', '-w', '3', str(router)),
+                call('nmcli', 'con', 'modify', gw.PROFILE, *gw.manual(lan, router))])
+            timer.assert_called_once_with(['systemctl', 'stop', gw.TIMER+'.timer'], check=False)
+
+    def test_trial_stuck_or_unverified_cannot_persist(self):
+        with self.trial_files(), patch.object(gw, 'run') as run, patch.object(gw, 'profile'), \
+             patch.object(gw, 'addresses', return_value=[]), patch.object(gw.time, 'sleep'), \
+             patch.object(gw.time, 'monotonic', side_effect=[0, 0, 15]):
+            with self.assertRaisesRegex(ValueError, '成功标记'):
+                gw.switch('confirm')
+            with self.assertRaisesRegex(ValueError, 'IPv4'):
+                gw.switch('apply-trial')
+            self.assertIn('IPv4', gw.TRIAL_ERROR.read_text())
+            with self.assertRaisesRegex(ValueError, '自动回退'):
+                gw.switch('confirm')
+            self.assertEqual(run.call_count, 1)
+            self.assertFalse(gw.APPLIED.exists() or gw.LAN.exists())
+            self.assertTrue(gw.TRIAL.exists())
+            gw.switch('expire')
+            run.assert_called_with('nmcli', '-w', '35', 'con', 'up', gw.PROFILE, 'ifname', 'end0')
+
+    def test_confirm_rechecks_current_address(self):
+        with self.trial_files(), patch.object(gw, 'run') as run, \
+             patch.object(gw, 'addresses', return_value=['10.4.0.20/24']):
+            gw.APPLIED.touch()
+            with self.assertRaisesRegex(ValueError, 'IPv4'):
+                gw.switch('confirm')
+            run.assert_not_called()
+            self.assertFalse(gw.LAN.exists())
+            self.assertTrue(gw.TRIAL.exists())
+
+    def test_nmcli_failure_stays_unconfirmed(self):
+        error = subprocess.CalledProcessError(10, ['nmcli', 'device', 'modify'], stderr='private')
+        with self.trial_files(), patch.object(gw, 'profile'), \
+             patch.object(gw, 'run', side_effect=error) as run:
+            with self.assertRaises(subprocess.CalledProcessError):
+                gw.switch('apply-trial')
+            self.assertIn('nmcli 退出码 10', gw.TRIAL_ERROR.read_text())
+            self.assertNotIn('private', gw.TRIAL_ERROR.read_text())
+            self.assertFalse(gw.APPLIED.exists() or gw.LAN.exists())
+            with self.assertRaisesRegex(ValueError, '自动回退'):
+                gw.switch('confirm')
+            self.assertEqual(run.call_count, 1)
+
+    def test_timeout(self):
+        with self.trial_files(), patch.object(gw, 'run') as run:
+            gw.APPLIED.touch()
+            gw.switch('expire')
+            gw.switch('expire')
+            run.assert_called_once_with('nmcli', '-w', '35', 'con', 'up', gw.PROFILE, 'ifname', 'end0')
+            self.assertFalse(gw.TRIAL.exists() or gw.APPLIED.exists())
+            with self.assertRaisesRegex(ValueError, '没有待确认'):
+                gw.switch('confirm')
+
+    def test_ready_requires_saved_gateway_and_guard(self):
+        routes = '[{"dst":"default","dev":"end0","gateway":"10.4.0.1"}]'
+        replies = {'ip rule': '[]', 'nft': '', 'ss': '', 'saved': 'manual\n10.4.0.2/24\n10.4.0.1'}
+
+        def query(*args, **kwargs):
+            if args[0] == 'ip':
+                if 'addr' in args:
+                    return 'inet 10.4.0.2/24'
+                return replies['ip rule'] if 'rule' in args else routes
+            if args[0] == 'systemctl':
+                return 'inactive' if args[-1] == 'v2raya' else 'active'
+            if args[0] == 'nmcli':
+                return gw.PROFILE if 'device' in args else replies['saved']
+            if args[0] == 'sysctl':
+                return '0' if len(args) == 3 else '1 1 0 0 0 0'
+            return replies[args[0]]
+
+        def probe_state(mode):
+            with patch.object(check, 'ERRORS', []) as errors:
+                check.inspect(mode)
+                return errors
+
+        with self.trial_files() as pair, patch.object(check, 'base'), \
+             patch.object(check, 'run', side_effect=query), patch('builtins.print'), \
+             patch.object(check, 'Path', return_value=gw.TRIAL.parent):
+            self.assertTrue(probe_state('stopped'))  # trial still pending
+            gw.TRIAL.unlink()
+            self.assertFalse(probe_state('stopped'))
+            self.assertTrue(probe_state('ready'))  # DHCP, no saved gateway
+            gw.save(gw.LAN, *pair)
+            self.assertTrue(probe_state('ready'))  # guard missing
+            replies['nft'] = 'table inet rockpis_guard {\n hook forward\n}'
+            self.assertFalse(probe_state('ready'))
+            replies['saved'] = 'auto'
+            self.assertTrue(probe_state('ready'))
 
     def test_guard(self):
         lan, _ = gw.network('10.4.0.2/24', '10.4.0.1')

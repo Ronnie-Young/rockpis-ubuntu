@@ -150,17 +150,24 @@ class BoardCheck(unittest.TestCase):
 
     def test_pmu_registration(self):
         with tempfile.TemporaryDirectory() as tmp:
-            devices = Path(tmp)
-            b.arm_pmu(devices)
+            root = Path(tmp)
+            bus = root/'bus/event_source/devices'
+            bus.mkdir(parents=True)
+            b.arm_pmu(bus)
             self.assertEqual(b.EVENTS['WARN'], 1)
-            pmu = devices/'armv8_cortex_a35'
-            pmu.mkdir()
-            (pmu/'type').write_text('4\n')
-            b.arm_pmu(devices)
-            self.assertEqual(b.EVENTS['PASS'], 1)
-            with patch.object(b.Path, 'iterdir', return_value=iter([devices/'arm_other', pmu])):
-                b.arm_pmu(devices)
+            pmu = root/'devices/platform/arm-pmu/armv8_cortex_a35'
+            pmu.mkdir(parents=True)
+            (bus/pmu.name).symlink_to('../../../devices/platform/arm-pmu/armv8_cortex_a35')
+            b.arm_pmu(bus)
             self.assertEqual(b.EVENTS['WARN'], 2)
+            (pmu/'type').write_text('4\n')
+            b.arm_pmu(bus)
+            self.assertEqual(b.EVENTS['PASS'], 1)
+            self.assertEqual(b.EVENTS['WARN'], 2)
+            self.assertIn(str(pmu.resolve()), self.log.getvalue())
+            (pmu/'type').write_text('invalid\n')
+            b.arm_pmu(bus)
+            self.assertEqual(b.EVENTS['WARN'], 3)
 
     def test_ext4_after_online_growth(self):
         # rc3 first boot. Whole-card reads can still show the original
