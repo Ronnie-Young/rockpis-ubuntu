@@ -13,8 +13,7 @@ Leave the compat ABI, hardware feature flags, and other machines unchanged.
  #include <linux/personality.h>
  #include <linux/preempt.h>
  #include <linux/printk.h>
-@@ -226,7 +227,11 @@
- 	seq_printf(m, "processor\t: %d\n", cpu);
+@@ -227,6 +228,10 @@
  	if (compat)
  		seq_printf(m, "model name\t: ARMv8 Processor rev %d (%s)\n",
  			   MIDR_REVISION(midr), COMPAT_ELF_PLATFORM);
