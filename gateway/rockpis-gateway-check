@@ -45,20 +45,6 @@ def run(*args, optional=False):
     return p.stdout.strip()
 
 
-def paths(rules, routes):
-    marked = [r for r in rules if 'fwmark' in r]
-    matching = []
-    for rule in marked:
-        mark = int(str(rule['fwmark']), 0)
-        mask = int(str(rule.get('fwmask', '0xffffffff')), 0)
-        if mark == 0x40 and mask == 0xc0:
-            matching.append(rule)
-    local = [r for r in routes if r.get('type') == 'local' and r.get('dev') == 'lo'
-             and r.get('dst', 'default') in ('default', '0.0.0.0/0')]
-    paired = len(matching) == len(local) == 1 and str(local[0].get('table')) == str(matching[0]['table'])
-    return matching, local, paired
-
-
 def base():
     check(os.uname().release == KERNEL, 'GW2 ' + os.uname().release)
     with gzip.open('/proc/config.gz', 'rt') as f:
@@ -73,7 +59,6 @@ def base():
             bad.append(name)
     check(not bad, '模块版本与依赖 ' + ' '.join(bad))
     check('nf_tables' in run('iptables', '--version'), 'iptables-nft')
-    check(run('dpkg-query', '-W', '-f=${Version}', 'v2raya') == '2.5.18', 'v2rayA 软件包')
     check(run('systemctl', 'is-active', 'ssh', optional=True) == 'active', 'SSH')
     check(run('systemctl', 'is-active', 'rockpis-leds', optional=True) == 'active'
           and 'MODE=io' in Path('/etc/default/rockpis-leds').read_text().splitlines(), 'LED 蓝写绿读预设')
@@ -96,28 +81,13 @@ def base():
 
 def inspect(expect):
     base()
-    sockets = run('ss', '-H', '-lntu')
-    relevant = [line for line in sockets.splitlines() if re.search(r':(22|53|2017|2017[012]|52345|52353)\s', line)]
-    print('\n'.join(relevant))
-    panels = [line.split()[4] for line in relevant if line.split()[4].endswith(':2017')]
-    check(all(p == '127.0.0.1:2017' for p in panels), '面板未向 LAN 暴露')
-    rules = json.loads(run('ip', '-j', '-4', 'rule', 'show'))
-    routes = json.loads(run('ip', '-j', '-4', 'route', 'show', 'table', 'all'))
-    print(run('ip', '-4', 'rule', 'show'))
-    print(run('ip', '-4', 'route', 'show', 'table', 'all'))
-    marked, local, paired = paths(rules, routes)
-    # Do not call nft on a fresh system before nf_tables is loaded.
-    nft = run('nft', '-nn', 'list', 'ruleset') if Path('/sys/module/nf_tables').exists() else ''
-    print('\n'.join(line for line in nft.splitlines() if re.search(
-        r'^(table )|hook |tproxy |redirect to|comment "|mark &|ct mark set', line)))
-    proxy = re.findall(r'^table \S+ v2raya\w* ', nft, flags=re.M)
-    guard = 'table inet rockpis_guard ' in nft
+    routes = json.loads(run('ip', '-j', '-4', 'route', 'show', 'table', 'main', 'default'))
     if TRIAL_ERROR.is_file():
         print('[INFO] 上次地址试配失败，' + TRIAL_ERROR.read_text().strip())
     if TRIAL.exists():
         hint = ('请从新地址登录并执行 sudo rockpis-gateway confirm' if APPLIED.exists() else
                 '尚无试配成功标记，请检查 rockpis-address-trial.service，未确认时会回退 DHCP')
-        check(False, '地址仍在试配，网关未就绪。'+hint)
+        check(False, '地址仍在试配。'+hint)
     elif LAN.exists():
         cidr, router = LAN.read_text().split()
         addr = ipaddress.IPv4Interface(cidr)
@@ -129,43 +99,19 @@ def inspect(expect):
         default = [r for r in routes if r.get('dst') == 'default' and str(r.get('table', 'main')) in ('254', 'main')]
         check(len(default) == 1 and default[0].get('gateway') == router and default[0].get('dev') == 'end0',
               '唯一 IPv4 默认网关 ' + router)
-        check(guard and 'hook forward' in nft and run('systemctl', 'is-active', 'rockpis-gateway',
-              optional=True) == 'active', '单网口保护')
-        values = run('sysctl', '-n', 'net.ipv4.ip_forward', 'net.ipv4.conf.end0.forwarding',
-                     'net.ipv4.conf.all.send_redirects', 'net.ipv4.conf.default.send_redirects',
-                     'net.ipv4.conf.end0.send_redirects', 'net.ipv6.conf.all.forwarding')
-        check(values.split() == ['1', '1', '0', '0', '0', '0'], 'IPv4 转发开启、重定向与 IPv6 转发关闭')
-    elif expect in ('ready', 'tproxy'):
-        check(False, '没有已确认的网关配置，请先完成 prepare 和 confirm')
-    else:
-        check(not guard and not panels and run('sysctl', '-n', 'net.ipv4.ip_forward') == '0',
-              '未部署网关，默认面板和转发关闭')
-    if expect in ('stopped', 'ready'):
-        inactive = run('systemctl', 'is-active', 'v2raya', optional=True) == 'inactive'
-        check(inactive and not proxy and not marked and not local and not panels,
-              'v2rayA 已停止，无残余代理表、策略路由或面板')
-    elif expect == 'tproxy':
-        check(bool(panels) and run('systemctl', 'is-active', 'v2raya', optional=True) == 'active', '面板已启动')
-        check(paired and len([r for r in rules if 'fwmark' in r]) == 1,
-              '2.5.18 唯一 0x40/0xc0 策略与同表 local default dev lo 匹配')
-        tproxy = run('nft', 'list', 'table', 'inet', 'v2raya', optional=True)
-        entries = [line for line in tproxy.splitlines() if 'tproxy ip to ' in line]
-        check(len(entries) == 1 and re.search(r'mark & 0x0*c0 == 0x0*40', entries[0])
-              and '127.0.0.1:52345' in entries[0] and 'ct mark' in tproxy, 'IPv4 TPROXY 标记且没有重复规则')
-        check(all(any(line.startswith(proto) and ':52345 ' in line for line in relevant)
-                  for proto in ('tcp', 'udp')), 'TCP 和 UDP 透明监听')
-        fallback = run('systemctl', 'is-active', 'rockpis-dns', optional=True) == 'active'
-        redir = 'redirect to :52353' in tproxy and 'dns_prerouting' in tproxy
-        check(fallback != redir and all(any(line.startswith(proto) and ':52353 ' in line
-              for line in relevant) for proto in ('tcp', 'udp')), 'DNS 入口与 TCP/UDP 监听，仍需客户端查询')
-    print('请在独立客户端确认 DNS、HTTPS、UDP 与 IPv6 路径。检查结果不代表代理出站成功。')
+    elif expect == 'ready':
+        check(False, '尚未确认静态地址')
+    if expect == 'stopped':
+        check(run('sysctl', '-n', 'net.ipv4.ip_forward', 'net.ipv6.conf.all.forwarding').split()
+              == ['0', '0'], 'IPv4 和 IPv6 转发关闭')
+    print('本检查只验证内核、网络和地址配置，不验证应用层代理。')
 
 
 if __name__ == '__main__':
     os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--expect', choices=['show', 'tproxy', 'stopped', 'ready'], default='show',
-                        help='stopped 检查代理已停，ready 还要求网关已确认并开启防护和转发')
+    parser.add_argument('--expect', choices=['show', 'stopped', 'ready'], default='show',
+                        help='stopped 检查内核转发关闭，ready 检查静态地址已确认')
     arg = parser.parse_args()
     if os.geteuid():
         sys.exit('需要 sudo')

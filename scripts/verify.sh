@@ -40,6 +40,7 @@ dt=work/check/rockchip/rk3308-rock-pi-s.dtb
 cmp "$dt" "$k/rk3308-rock-pi-s.dtb"
 cmp work/check/Image "$k/Image"
 grep -aFq 'armv8_cortex_a35' work/check/Image
+grep -aFq 'RK3308 Cortex-A35' work/check/Image
 cmp work/check/initrd.img work/initrd.img
 if [[ ${SDNAND:-0} = 1 ]]; then test -f work/check/sdnand.on; else test ! -f work/check/sdnand.on; fi
 dtc -q -I dtb -O dts "$dt" >"$report/board.dts"
@@ -108,11 +109,12 @@ debugfs -R 'ls -p /usr/bin' "$root" > work/check/bin-list
 grep -Fq '/lsblk/' work/check/bin-list
 grep -Fq '/getconf/' work/check/bin-list
 cmp "$r/var/lib/dpkg/status" work/check/dpkg-status
-if grep -Fxq 'Package: btop' work/check/dpkg-status || grep -Fq '/btop/' work/check/bin-list; then
-    echo 'Unexpected btop in the public image' >&2
+if grep -Eq '^Package: (btop|v2raya|v2ray|v2ray-core|xray-core|v2ray-geo(ip|site))$' work/check/dpkg-status ||
+   grep -Eq '/(btop|v2raya|v2raya_core|v2ray|xray)/' work/check/bin-list; then
+    echo 'Unexpected proxy software or btop in the public image' >&2
     exit 1
 fi
-echo 'PASS public image excludes btop'
+echo 'PASS public image excludes btop and proxy applications'
 for file in usr/sbin/sshd usr/sbin/NetworkManager usr/lib/rockpis-leds/monitor usr/lib/systemd/systemd usr/sbin/usbip usr/sbin/usbipd; do
     debugfs -R "dump /$file work/elf" "$root"
     cmp "work/elf" "$r/$file"

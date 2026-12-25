@@ -29,7 +29,7 @@ bootstrap_apt() {
 bootstrap_apt -o APT::Update::Error-Mode=any update
 bootstrap_apt -y --no-install-recommends upgrade
 mapfile -t packages < <(tr ' ' '\n' <packages | sed '/^$/d')
-bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb ./installer_debian_arm64_2.5.18.deb
+bootstrap_apt -y --no-install-recommends install "${packages[@]}" ./rockpis-leds_*_arm64.deb
 rm -f "$ca"
 update-ca-certificates --fresh
 test -s /etc/ssl/certs/ca-certificates.crt

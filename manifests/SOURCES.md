@@ -1,8 +1,8 @@
 # 软件、硬件和固件来源
 
-## GW1 网络组件
+## 网络内核和隔离测试依赖
 
-Linux [v6.18.70 Netfilter](https://github.com/gregkh/linux/tree/v6.18.70/net/netfilter) 对应本仓库的 [配置增量](../configs/gateway.config)。保留原有版本、补丁及 DTS。v2rayA [发行包](https://github.com/v2rayA/v2rayA/releases/tag/v2.5.18) 与同版本的 v2raya_core 和规则数据由 [双重摘要](v2raya.sha256) 固定。分析代码为 [479c0850](https://github.com/v2rayA/v2rayA/tree/479c0850f71323d8267d2a9ee89b671a535d98bb)，核对 [包清单](https://github.com/v2rayA/v2rayA/blob/v2.5.18/install/nfpm/v2raya.yaml)、[后端探测](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/kernel/iptables/utils.go)、[规则清理](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/kernel/v2ray/transparent.go) 和 [SQLite 状态](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/db/sqlite.go)。其余网关工具通过同一 Ubuntu 快照安装。分发前应核对 v2rayA、核心、规则数据与固件各自的许可证。
+Linux [v6.18.70 Netfilter](https://github.com/gregkh/linux/tree/v6.18.70/net/netfilter) 对应本仓库的 [配置增量](../configs/gateway.config)。保留原有版本、补丁及 DTS，另加[板型限定的 CPU 名称补丁](../patches/rk3308-cpuinfo-model.patch)。rc8 的镜像中不包含下述代理软件和数据。仅隔离测试使用 v2rayA [发行包](https://github.com/v2rayA/v2rayA/releases/tag/v2.5.18) 与同版本的 v2raya_core 和规则数据由 [双重摘要](v2raya.sha256) 固定。分析代码为 [479c0850](https://github.com/v2rayA/v2rayA/tree/479c0850f71323d8267d2a9ee89b671a535d98bb)，核对 [包清单](https://github.com/v2rayA/v2rayA/blob/v2.5.18/install/nfpm/v2raya.yaml)、[后端探测](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/kernel/iptables/utils.go)、[规则清理](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/kernel/v2ray/transparent.go) 和 [SQLite 状态](https://github.com/v2rayA/v2rayA/blob/v2.5.18/service/db/sqlite.go)。镜像中的 nftables、iptables 和 iputils-arping 均来自 Ubuntu 快照。
 
 ## GW2 驱动增量
 

@@ -4,7 +4,7 @@
 
 ## 在开发板终端执行
 
-GW2 已预装，直接在开发板执行 `sudo rockpis-check` 和 `sudo rockpis-gateway-check --expect stopped`。驱动主动测试使用 `sudo rockpis-driver-test`（默认只读；`--network`、`--storage` 需显式选择）。详细步骤见 [GW2 报告](GW2.md) 和[网关验收](GATEWAY.md)。
+rc8 已预装验收工具，直接在开发板执行 `sudo rockpis-check` 和 `sudo rockpis-gateway-check --expect stopped`。驱动主动测试使用 `sudo rockpis-driver-test`（默认只读；`--network`、`--storage` 需显式选择）。详细步骤见 [GW2 报告](GW2.md) 和[网关验收](GATEWAY.md)。
 
 旧版 rc2、rc3 如需验证，请使用下面的命令。脚本暂存于内存，下载和校验成功后由板上已有的 Python 执行，退出后自动删除。若校验失败请停止，核对说明和脚本是否来自同一版本。
 
@@ -21,13 +21,14 @@ GW2 已预装，直接在开发板执行 `sudo rockpis-check` 和 `sudo rockpis-
 
 默认执行只读检查。需要测试联网和读写时，在最后一条命令的 `"$f"` 后追加 ` --full`。报告直接显示在终端，末尾有 CHECK END 表示执行完毕。报告不会自动上传。
 
-本版 GW2 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `69f57d772d5709b5823bd46a7b5bd4a6123e0c43d53552ce8b6a1a1fc9011004`。
+rc8 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `6720c2c37c236b91a0b7b26d6f29f8d34612ebf814eb11d58747abfcab9f53a2`。
 
 ## 核对 CPU 名称与容量
 
 在开发板执行 `sudo rockpis-check` 即可，无需安装监控软件。以下命令可对照检查结果。
 
 ```bash
+grep '^model name' /proc/cpuinfo
 ls -l /sys/bus/event_source/devices/armv8_cortex_a35
 cat /sys/bus/event_source/devices/armv8_cortex_a35/type
 df -B1 /tmp /boot /
@@ -39,7 +40,7 @@ lsblk -b -o NAME,SIZE,FSTYPE,MOUNTPOINTS
 
 验收通过 [perf 事件源总线](https://man7.org/linux/man-pages/man2/perf_event_open.2.html) 检查 PMU 注册。rc6 实机上的链接指向 `/sys/devices/platform/arm-pmu/armv8_cortex_a35`。旧脚本只查 `/sys/devices` 第一层，可能误报未注册。若事件源或 `type` 缺失，用 `sudo journalctl -k -b | grep -iE 'pmu|perf'` 查看日志。无需放宽 perf 权限。
 
-镜像不含 btop，也没有写入它的配置。用户自行安装的 [btop 1.4.6](https://github.com/aristocratos/btop/blob/v1.4.6/src/linux/btop_collect.cpp#L391-L420) 在 `/proc/cpuinfo` 缺少 `model name` 时只扫描 `/sys/devices` 第一层的 `arm*` 名称，可能仍然无法显示 CPU 标题。可用 `lscpu` 查看核心型号，用 `tr '\0' '\n' < /proc/device-tree/compatible` 查看 SoC 系列。
+rc8 不预装 btop，不写入监控工具的用户配置。[原版 btop 1.4.6](https://github.com/aristocratos/btop/blob/v1.4.6/src/linux/btop_collect.cpp#L391-L420) 优先读取 `/proc/cpuinfo` 的 `model name`，缺失时只在 `/sys/devices` 第一层查找 `arm*`。rc6 的 PMU 路径位于更深层。rc8 的[小范围内核补丁](../patches/rk3308-cpuinfo-model.patch)仅对同时匹配两项设备树标识和 Cortex-A35 MIDR 的 64 位读取者提供 `RK3308 Cortex-A35`，保留 32 位兼容输出。预期上面第一条命令出现四行。旧版缺少该字段时只提示 INFO。若已自行安装 btop，用普通用户重新启动它，检查标题并确认没有设置 `custom_cpu_name`。界面效果待实机确认。
 
 ## 两种检查分别做什么
 

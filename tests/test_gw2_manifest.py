@@ -39,7 +39,7 @@ class GW2Manifest(unittest.TestCase):
         self.assertIn('CONFIG_LOCALVERSION="-rockpis-v13-gw2"',
                       (ROOT / 'configs/gateway.config').read_text().splitlines())
         ids = dict(line.split('=', 1) for line in (ROOT / 'configs/ids').read_text().splitlines())
-        self.assertEqual(ids['IMAGE'], 'rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2')
+        self.assertEqual(ids['IMAGE'], 'rockpis-v13-ubuntu-26.04.1-arm64-minimal')
         fragment = '\n'.join(config_lines('configs/expansion.config'))
         for forbidden in ('CONFIG_IP_NF_IPTABLES=y', 'CONFIG_IP6_NF_IPTABLES=y',
                           'CONFIG_NETFILTER_XTABLES_LEGACY=y', 'CONFIG_NF_FLOW_TABLE=y',
@@ -64,8 +64,8 @@ class GW2Manifest(unittest.TestCase):
         self.assertIn("default: ''", workflow)
         self.assertIn("if: inputs.release_tag != ''", workflow)
         self.assertIn('archive: false', workflow)
-        self.assertIn('name: gateway-gw2-verification', workflow)
-        self.assertIn('rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz', workflow)
+        self.assertIn('name: minimal-verification', workflow)
+        self.assertIn('rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz', workflow)
         self.assertIn('arm64-cross-gw2-v1-', workflow)
         self.assertIn('arm64-cross-gw2-diag-v1-', workflow)
         self.assertIn('diagnostic_kernel:', workflow)
@@ -74,6 +74,15 @@ class GW2Manifest(unittest.TestCase):
         self.assertIn('test ! -s output/kernel/gw1-config-rebuilt.semantic.diff', workflow)
         self.assertEqual(workflow.count('contents: write'), 1)
         self.assertIn('permissions:\n  contents: read', workflow)
+
+        self.assertIn('tests/manual-lan.sh', workflow)
+        self.assertLess(workflow.index('./build.sh assemble'), workflow.index('sudo unshare --net --mount'))
+
+    def test_general_purpose_image(self):
+        for path in ('scripts/rootfs.sh', 'rootfs/configure', 'rootfs/packages', 'gateway/install'):
+            body = (ROOT / path).read_text().lower()
+            for item in ('v2ray', 'installer_debian_arm64', 'btop', 'guard.nft'):
+                self.assertNotIn(item, body)
 
     def test_fixed_gw1_baseline(self):
         import hashlib

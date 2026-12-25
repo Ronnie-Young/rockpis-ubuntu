@@ -1,5 +1,9 @@
 # 验证记录
 
+## rc8 通用版验证范围
+
+本版需分别核对 XZ 内的软件清单与临时副本的局域网代理。新的 `minimal-verification` 报告内，`gateway-tests.txt` 检查无预装代理、无残留服务及配置，`manual-lan.txt` 记录另行安装后的隔离客户端测试，`runner-netns.txt` 只描述运行器内核。每次结果以对应 Actions 日志为准。实机需核对四行 CPU 型号、原版 btop 标题、TF 启动、固定地址确认后转发保持原状，以及自己安装后的面板、HTTP 和 SOCKS5。以下均为历史版本记录。
+
 ## rc6 实机反馈与后续修复
 
 板主使用 rc6 在早期 V1.3 上完成有线 SSH 登录。`rockpis-check --full` 给出 44 PASS、0 FAIL、2 WARN、1 SKIP、3 MANUAL。引导区、GPT、ext4 扩容、TF 直接读写、Ubuntu 归档签名和有线 DHCP 通过。`/boot` 共 64 MiB，剩余 37.69 MiB。`/tmp` 共 128 MiB，zram 交换区 256 MiB。磁盘计数符合预期，灯光颜色和长期稳定性仍需观察。

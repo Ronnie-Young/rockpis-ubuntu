@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Exercise transparent sockets, DNS redirect and the actual guard in ephemeral namespaces."""
+"""Exercise transparent sockets and DNS redirect in ephemeral namespaces."""
 import argparse
 import os
 from pathlib import Path
@@ -85,9 +85,7 @@ def probe():
     ip('route', 'add', '198.51.100.9/32', 'dev', 'end0')
     ip('-4', 'rule', 'add', 'fwmark', '0x20/0x20', 'lookup', '777')
     ip('-4', 'route', 'add', 'local', 'default', 'dev', 'lo', 'table', '777')
-    guard = Path('/usr/lib/rockpis/gateway/guard.nft').read_text()
-    guard = guard.replace('@LAN@', '192.0.2.0/24').replace('@ADDR@', '192.0.2.1')
-    run('nft', '-f', '-', data=guard + '\n' + PROBE)
+    run('nft', '-f', '-', data=PROBE)
     socket_probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     socket_probe.setsockopt(socket.IPPROTO_IP, getattr(socket, 'IP_TRANSPARENT', 19), 1)
     socket_probe.bind(('198.51.100.20', 52346))
@@ -145,7 +143,6 @@ def probe():
             if not socket_hit or int(socket_hit.group(1)) <= 0:
                 sys.exit('Socket match counter did not record any matching packet')
             print('PASS socket match counter', socket_hit.group(1))
-            print(run('nft', 'list', 'table', 'inet', 'rockpis_guard'))
         finally:
             if peer.poll() is None:
                 peer.kill()

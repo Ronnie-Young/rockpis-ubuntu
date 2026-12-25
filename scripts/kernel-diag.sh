@@ -28,7 +28,7 @@ mkdir -p work "$out" output/logs
 inputs=(configs/kernel.conf configs/gateway.config configs/gateway.required configs/gateway.modules
         configs/expansion.config configs/expansion.required configs/expansion.modules configs/required
         configs/gw1.config configs/diagnostics.config configs/diagnostics.required
-        manifests/gw1-config.sha256 manifests/patches.sha256 dts/v13.dtsi
+        manifests/gw1-config.sha256 manifests/patches.sha256 patches/rk3308-cpuinfo-model.patch dts/v13.dtsi
         scripts/kernel-diag.sh scripts/config-audit.py)
 fingerprint=$(sha256sum "${inputs[@]}" | sha256sum)
 baseline_fields=CC_IS_GCC,GCC_VERSION,CLANG_VERSION,AS_IS_GNU,AS_VERSION,LD_IS_BFD,LD_VERSION
@@ -41,6 +41,8 @@ if [[ ! -f "$src/.prepared" || $(cat "$src/.prepared") != "$fingerprint" ]]; the
         exit 1
     }
     while read -r _ file; do patch -d "$src" -p1 --batch --fuzz=0 < "cache/$file"; done < manifests/patches.sha256
+    patch -p1 -d "$src" --batch --fuzz=0 < patches/rk3308-cpuinfo-model.patch
+    grep -Fq 'RK3308 Cortex-A35' "$src/arch/arm64/kernel/cpuinfo.c"
     cat dts/v13.dtsi >> "$src/arch/arm64/boot/dts/rockchip/rk3308-rock-pi-s.dts"
     # rc3: the unchanged kernel.conf.
     cp configs/kernel.conf "$src/.config"
@@ -146,6 +148,7 @@ cp -a "$src/tools/usb/usbip" "$out/"
 cp "$src/COPYING" "$out/"
 cp -a "$src/LICENSES" "$out/"
 mkdir -p "$out/patches"
+cp patches/rk3308-cpuinfo-model.patch "$out/patches/"
 while read -r _ file; do
     cp "cache/$file" "$out/patches/$file"
 done < manifests/patches.sha256

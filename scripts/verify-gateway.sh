@@ -11,15 +11,13 @@ out=output/reports
 cp "$k"/{config.rc3,config.gw1,config.gw1.rebuilt,config.diff,config.rc3-to-gw2.diff,baseline.txt,gateway.required} "$out/"
 cp "$k"/{config.semantic.diff,config.metadata.diff,gw1-config-compare.txt,gw1-config-rebuilt.*.diff} "$out/"
 cp configs/gateway.{config,modules} configs/expansion.{config,required,modules} configs/firmware.map \
-    manifests/{patches,v2raya}.sha256 "$out/"
-cp docs/GATEWAY.md scripts/check-rockpis.py gateway/{rockpis-gateway,rockpis-gateway-check,rockpis-gateway-test,guard.nft} "$out/"
-cp tests/gateway-https.sh "$out/"
+    manifests/patches.sha256 patches/rk3308-cpuinfo-model.patch "$out/"
+cp docs/GATEWAY.md scripts/check-rockpis.py gateway/{rockpis-gateway,rockpis-gateway-check,rockpis-gateway-test} "$out/"
+cmp "$k/patches/rk3308-cpuinfo-model.patch" "$out/rk3308-cpuinfo-model.patch"
 while read -r _ patch; do cp "$k/patches/$patch" "$out/"; done < manifests/patches.sha256
 (cd "$out" && sha256sum --check patches.sha256)
-cp gateway/extract-backup "$out/"
 cp "$k/rk3308-rock-pi-s.dtb" "$out/"
 sha256sum "$k/Image" "$k/rk3308-rock-pi-s.dtb" work/initrd.img > "$out/gateway-boot.sha256"
-(cd cache && sha256sum -c ../manifests/v2raya.sha256)
 while read -r flag; do
     case "$flag" in CONFIG_*) ;; *) flag="CONFIG_$flag" ;; esac
     grep -Fxq "$flag" "$k/config"
@@ -32,22 +30,29 @@ files_match() {
     test -s "$r/$f"
     debugfs -R "cat /$f" "$fs" 2>/dev/null | cmp - "$r/$f"
 }
-for f in usr/bin/{v2raya,v2raya_core} usr/share/v2raya/{geoip,geosite}.dat \
-         usr/sbin/{rockpis-check,rockpis-gateway,rockpis-gateway-check,rockpis-gateway-test,nft} \
-         usr/lib/rockpis/gateway/{gateway.required,gateway.modules,guard.nft,forwarding,v2raya-start,dns-start,https,extract-backup} \
-         usr/lib/systemd/system/{v2raya,rockpis-gateway,rockpis-dns}.service \
-         etc/systemd/system/v2raya.service.d/50-rockpis.conf etc/NetworkManager/dispatcher.d/90-rockpis-gateway \
+for f in usr/sbin/{rockpis-check,rockpis-gateway,rockpis-gateway-check,rockpis-gateway-test,nft} \
+         usr/lib/rockpis/gateway/{gateway.required,gateway.modules} \
          etc/NetworkManager/system-connections/ethernet.nmconnection; do
     files_match "$f"
 done
-(cd "$r" && sha256sum usr/bin/{v2raya,v2raya_core} usr/share/v2raya/{geoip,geosite}.dat) > "$out/v2raya-files.sha256"
-for f in v2raya v2raya_core; do file "$r/usr/bin/$f" | grep -F 'ARM aarch64'; done
+# Check both the staging tree and the assembled file system. Do not depend
+# on package names alone to detect stale overrides, binaries or databases.
+unexpected=$(find "$r" \( -iname '*v2ray*' -o -iname '*xray-core*' -o -name 'btop' -o -name 'btop.conf' \
+    -o -name 'rockpis-dns.service' -o -name 'rockpis-gateway.service' \
+    -o -name '90-rockpis-gateway' -o -name 'guard.nft' \) -print -quit)
+[[ -z $unexpected ]] || { echo "Unexpected component $unexpected" >&2; exit 1; }
+for f in etc/v2raya etc/systemd/system/v2raya.service.d usr/share/v2raya \
+         usr/lib/systemd/system/{v2raya,rockpis-gateway,rockpis-dns}.service \
+         etc/NetworkManager/dispatcher.d/90-rockpis-gateway usr/lib/rockpis/gateway/guard.nft; do
+    entry=$(debugfs -R "stat /$f" "$fs" 2>&1) || :
+    [[ $entry == *'File not found'* ]] || { echo "Unexpected ext4 entry /$f" >&2; exit 1; }
+done
+echo 'PASS no proxy controller, core, data, preset, target drop-in or gateway service'
 cmp rootfs/ethernet.nmconnection "$r/etc/NetworkManager/system-connections/ethernet.nmconnection"
 [[ $(readlink "$r/etc/resolv.conf") == /run/systemd/resolve/stub-resolv.conf ]]
-[[ ! -e $r/etc/rockpis-gateway/lan && -z $(ls -A "$r/etc/v2raya") ]]
+[[ ! -e $r/etc/rockpis-gateway/lan ]]
 if grep -Eq '^(rockpis-gateway|rockpis-dns|v2raya|nftables|dnsmasq)[.]service[[:space:]]' "$out/enabled.txt"; then exit 1; fi
-for pkg in v2raya nftables iptables iproute2 kmod procps curl ca-certificates bind9-dnsutils tcpdump conntrack \
-           iputils-arping dnsmasq-base systemd-timesyncd systemd-resolved; do
+for pkg in nftables iptables iproute2 kmod procps curl ca-certificates iputils-arping systemd-timesyncd systemd-resolved; do
     awk -F'\t' -v name="$pkg" '$1==name {found=1; print} END {exit !found}' "$out/packages.tsv"
 done
 d=usr/lib/modules/$v

@@ -2,32 +2,21 @@
 # Run only inside the image's provisioned build chroot.
 set -euo pipefail
 test -f /tmp/rockpis-build/target
-install -d -m0700 /etc/v2raya /etc/rockpis-gateway
+install -d -m0700 /etc/rockpis-gateway
 install -Dm755 check-rockpis.py /usr/sbin/rockpis-check
 for cmd in rockpis-gateway rockpis-gateway-check rockpis-gateway-test; do
     install -Dm755 "gateway/$cmd" "/usr/sbin/$cmd"
 done
 base=/usr/lib/rockpis/gateway
 install -d "$base"
-install -m644 gateway.required gateway.modules gateway/guard.nft "$base/"
-install -m755 gateway-https.sh "$base/https"
-install -m755 gateway/extract-backup "$base/"
-python3 -I -B -c 'import sqlite3, tarfile'
-install -m755 gateway/{v2raya-start,forwarding,dns-start} "$base/"
-install -Dm755 gateway/dispatcher /etc/NetworkManager/dispatcher.d/90-rockpis-gateway
-install -m644 gateway/rockpis-{gateway,dns}.service /usr/lib/systemd/system/
-install -Dm644 gateway/v2raya.conf /etc/systemd/system/v2raya.service.d/50-rockpis.conf
-# No second DHCP daemon, no automatic firewall restore, no open registration.
-systemctl disable v2raya.service nftables.service
+install -m644 gateway.required gateway.modules "$base/"
+# Leave packet filtering and forwarding to the administrator.
+systemctl disable nftables.service
 for name in iptables ip6tables; do
     update-alternatives --set "$name" "/usr/sbin/$name-nft"
     "$name" --version | grep -F '(nf_tables)'
 done
-for name in nft ip sysctl modprobe curl dig tcpdump conntrack arping dnsmasq unshare mount ss v2raya v2raya_core; do
+for name in nft ip sysctl modprobe curl arping unshare mount ss; do
     command -v "$name"
 done
-for name in geoip geosite; do test -s "/usr/share/v2raya/$name.dat"; done
-test -z "$(ls -A /etc/v2raya)"
-test ! -e /usr/lib/systemd/system/dnsmasq.service
 test ! -e /etc/rockpis-gateway/lan
-dpkg-query -W -f='${Version}\n' v2raya | grep -Fx '2.5.18'

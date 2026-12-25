@@ -4,4 +4,4 @@ ROOT_UUID=4e0a56a4-df52-406e-b776-8b7b15e92604
 BOOT_UUID=526B-1301
 DISK_GUID=e80add76-4647-41dd-a5c8-c130d1300003
 ROOT_START=165888
-IMAGE=rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2
+IMAGE=rockpis-v13-ubuntu-26.04.1-arm64-minimal

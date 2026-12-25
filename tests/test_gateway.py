@@ -4,10 +4,7 @@ from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 import configparser
-import hashlib
-import sqlite3
 import subprocess
-import tarfile
 import tempfile
 import unittest
 from unittest.mock import call, patch
@@ -25,7 +22,6 @@ def load(name):
 gw = load('rockpis-gateway')
 check = load('rockpis-gateway-check')
 probe = load('rockpis-gateway-test')
-backup = load('extract-backup')
 
 
 class Gateway(unittest.TestCase):
@@ -106,28 +102,6 @@ class Gateway(unittest.TestCase):
                      'CONFIG_NF_SOCKET_IPV4=m', 'CONFIG_NF_TPROXY_IPV6=m',
                      'CONFIG_LOCALVERSION="-rockpis-v13-gw2"'):
             self.assertIn(line, flags)
-
-    def test_private_restore(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)):
-            root = Path(tmp)
-            archive = root / 'local.tar.gz'
-            with sqlite3.connect(root / 'state.db') as handle:
-                handle.execute('PRAGMA journal_mode=WAL')
-                handle.execute('CREATE TABLE fixture (val TEXT)')
-                handle.execute("INSERT INTO fixture VALUES ('ok')")
-                handle.commit()
-                (root / 'path.txt').write_text('/etc/v2raya')
-                with tarfile.open(archive, 'w:gz') as data:
-                    data.add(root / 'state.db', 'data/v2raya.db')
-                    data.add(root / 'state.db-wal', 'data/v2raya.db-wal')
-                    data.add(root / 'path.txt', 'inventory/config-path.txt')
-                    data.add(root / 'path.txt', 'boot/Image')
-            with self.assertRaises(SystemExit):
-                backup.extract(archive, '0' * 64, 'data/v2raya.db')
-            stage = backup.extract(archive, hashlib.sha256(archive.read_bytes()).hexdigest(), 'data/v2raya.db')
-            self.assertFalse((stage / 'boot').exists())
-            with sqlite3.connect(stage / 'candidate.db') as copy:
-                self.assertEqual(copy.execute('SELECT val FROM fixture').fetchone(), ('ok',))
 
     def test_profiles(self):
         for a, g in [('10.4.0.0/24', '10.4.0.1'), ('10.4.0.2/24', '10.4.0.2'),
@@ -236,21 +210,19 @@ class Gateway(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '没有待确认'):
                 gw.switch('confirm')
 
-    def test_ready_requires_saved_gateway_and_guard(self):
+    def test_ready_only_requires_confirmed_address_and_route(self):
         routes = '[{"dst":"default","dev":"end0","gateway":"10.4.0.1"}]'
-        replies = {'ip rule': '[]', 'nft': '', 'ss': '', 'saved': 'manual\n10.4.0.2/24\n10.4.0.1'}
+        replies = {'saved': 'manual\n10.4.0.2/24\n10.4.0.1'}
 
         def query(*args, **kwargs):
             if args[0] == 'ip':
                 if 'addr' in args:
                     return 'inet 10.4.0.2/24'
-                return replies['ip rule'] if 'rule' in args else routes
-            if args[0] == 'systemctl':
-                return 'inactive' if args[-1] == 'v2raya' else 'active'
+                return routes
             if args[0] == 'nmcli':
                 return gw.PROFILE if 'device' in args else replies['saved']
             if args[0] == 'sysctl':
-                return '0' if len(args) == 3 else '1 1 0 0 0 0'
+                return '0 0'
             return replies[args[0]]
 
         def probe_state(mode):
@@ -266,44 +238,27 @@ class Gateway(unittest.TestCase):
             self.assertFalse(probe_state('stopped'))
             self.assertTrue(probe_state('ready'))  # DHCP, no saved gateway
             gw.save(gw.LAN, *pair)
-            self.assertTrue(probe_state('ready'))  # guard missing
-            replies['nft'] = 'table inet rockpis_guard {\n hook forward\n}'
             self.assertFalse(probe_state('ready'))
             replies['saved'] = 'auto'
             self.assertTrue(probe_state('ready'))
 
-    def test_guard(self):
-        lan, _ = gw.network('10.4.0.2/24', '10.4.0.1')
-        nft = gw.render(lan, (ROOT / 'gateway/guard.nft').read_text())
-        for expected in ('10.4.0.0/24', '10.4.0.2', 'tcp dport 22', 'udp dport 53',
-                         'tcp dport 53', 'ct original proto-dst 53', 'hook forward priority filter; policy drop'):
-            self.assertIn(expected, nft)
-        for bad in ('@', 'masquerade', 'flush ', 'table inet v2raya', 'mark set'):
-            self.assertNotIn(bad, nft)
-        settings = (ROOT / 'gateway/forwarding').read_text()
-        for iface in ('all', 'default', 'end0'):
-            self.assertLess(settings.index('ip_forward=1'), settings.index(iface + '.send_redirects=0'))
-        self.assertNotIn('rp_filter=', settings)
+    def test_address_changes_do_not_manage_firewalls_or_applications(self):
+        subprocess.run(['bash', '-n', ROOT / 'gateway/install'], check=True)
+        for path in ('install', 'rockpis-gateway', 'rockpis-gateway-check'):
+            body = (ROOT / 'gateway' / path).read_text()
+            for item in ('v2raya', 'guard.nft', 'rockpis-dns', 'rockpis-gateway.service',
+                         "'sysctl', '-q', '-w'", "'nft', '-f'"):
+                self.assertNotIn(item, body)
 
-    def test_policy(self):
-        rule = {'fwmark': '0x40', 'fwmask': '0xc0', 'table': '900'}
-        route = {'type': 'local', 'dev': 'lo', 'table': 900, 'dst': 'default'}
-        self.assertTrue(check.paths([rule], [route])[2])
-        self.assertFalse(check.paths([rule] * 2, [route])[2])
-        self.assertFalse(check.paths([rule], [route] * 2)[2])
-        self.assertFalse(check.paths([dict(rule, table=40)], [route])[2])
-        self.assertFalse(check.paths([dict(rule, fwmask=255)], [route])[2])
-
-    def test_units(self):
-        for name in ('install', 'forwarding', 'v2raya-start', 'dns-start', 'dispatcher'):
-            subprocess.run(['bash', '-n', ROOT / 'gateway' / name], check=True)
-        unit = (ROOT / 'gateway/v2raya.conf').read_text()
-        self.assertIn('unshare --mount --propagation private', unit)
-        self.assertIn('ConditionPathExists=/etc/rockpis-gateway/lan', unit)
-        wrapper = (ROOT / 'gateway/v2raya-start').read_text()
-        self.assertIn('--address=127.0.0.1:2017', wrapper)
-        self.assertIn('--nftables-support=on', wrapper)
-        self.assertIn('--ipv6-support=off', wrapper)
+    def test_rollback_preserves_external_changes(self):
+        with self.trial_files() as pair, patch.object(gw, 'current'), \
+             patch.object(gw, 'run', return_value='auto') as run:
+            gw.TRIAL.unlink()
+            gw.save(gw.LAN, *pair)
+            with self.assertRaisesRegex(ValueError, '拒绝覆盖'):
+                gw.rollback()
+            self.assertTrue(gw.LAN.exists())
+            self.assertEqual(run.call_count, 1)
 
 
 if __name__ == '__main__':

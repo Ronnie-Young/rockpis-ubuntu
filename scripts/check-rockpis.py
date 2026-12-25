@@ -170,6 +170,11 @@ def cpu():
         online.update(range(int(bounds[0]), int(bounds[-1])+1))
     require(online == {0, 1, 2, 3}, f'在线 {len(online)}/4 核，请检查 SMP 和 PSCI')
     result('PASS', 'CPU', '4/4 核在线')
+    models = re.findall(r'^model name[ \t]*:[ \t]*(.*)$', read('/proc/cpuinfo'), re.M)
+    if models == ['RK3308 Cortex-A35'] * 4:
+        result('PASS', 'CPU 型号', models[0] + ' · /proc/cpuinfo')
+    else:
+        result('INFO', '未读到四核 RK3308 Cortex-A35 名称，旧版内核可能省略此字段')
     policy = Path('/sys/devices/system/cpu/cpufreq/policy0')
     if (policy/'scaling_cur_freq').exists():
         result('INFO', 'CPU 频率', f"{int(read(policy/'scaling_cur_freq'))/1000:g} MHz")
@@ -414,7 +419,7 @@ def ethernet():
     dhcp = command('nmcli', '-g', 'DHCP4.OPTION', 'device', 'show', card.name)
     leased = bool(re.search(r'dhcp_server_identifier|dhcp_lease_time|ip_address', dhcp))
     if not leased and Path('/etc/rockpis-gateway/lan').is_file():
-        result('INFO', '旁路由使用静态地址，请运行 rockpis-gateway-check 核实地址和路由')
+        result('INFO', '板载网口使用静态地址，请运行 rockpis-gateway-check 核实地址和路由')
     else:
         result('PASS' if leased else 'WARN', 'NetworkManager DHCP 租约',
                '可见租约选项' if leased else '未见租约，请检查是否手动配址')

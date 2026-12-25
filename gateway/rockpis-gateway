@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Opt-in ROCK Pi S GW2 single-port gateway. Run on the board only."""
+"""Opt-in ROCK Pi S wired IPv4 configuration with timed DHCP rollback. Run on the board only."""
 import argparse
 import fcntl
 import ipaddress
@@ -12,15 +12,11 @@ import time
 
 IFACE = 'end0'
 PROFILE = 'a0721f12-a657-4af0-8854-e09f339cc349'
-BASE = Path('/usr/lib/rockpis/gateway')
 LAN = Path('/etc/rockpis-gateway/lan')
 TRIAL = Path('/run/rockpis-gateway.trial')
 APPLIED = Path('/run/rockpis-gateway.applied')
 TRIAL_ERROR = Path('/run/rockpis-gateway.trial-error')
-ACTIVE = Path('/run/rockpis-gateway.active')
 TIMER = 'rockpis-dhcp-rollback'
-GUARD = 'rockpis_guard'
-SERVICE = 'rockpis-gateway.service'
 DHCP = ['ipv4.method', 'auto', 'ipv4.addresses', '', 'ipv4.gateway', '', 'ipv4.dns', '',
         'ipv4.dad-timeout', '-1']
 SELF = '/usr/sbin/rockpis-gateway'
@@ -62,10 +58,6 @@ def save(path, lan, gw):
 def manual(lan, gw):
     return ['ipv4.method', 'manual', 'ipv4.addresses', str(lan), 'ipv4.gateway', str(gw),
             'ipv4.dns', str(gw), 'ipv4.dad-timeout', '2500']
-
-
-def render(lan, template):
-    return template.replace('@LAN@', str(lan.network)).replace('@ADDR@', str(lan.ip))
 
 
 def profile():
@@ -117,23 +109,9 @@ def current(lan, gw, *, wait=0):
     profile()
 
 
-def tables():
-    info = json.loads(run('nft', '-j', 'list', 'tables'))
-    return {r['table']['name'] for r in info['nftables'] if 'table' in r}
-
-
-def clean_policy():
-    require(not any(t.startswith('v2raya') for t in tables()), '检测到遗留的代理表，请先核实清理')
-    rules = json.loads(run('ip', '-j', '-4', 'rule', 'show'))
-    require(all(str(r.get('table')) in ('local', 'main', 'default', '253', '254', '255')
-                and 'fwmark' not in r for r in rules), '已有其他策略路由，拒绝混用')
-    routes = json.loads(run('ip', '-j', '-4', 'route', 'show', 'table', 'all'))
-    require(not any(str(r.get('table')) == '100' for r in routes), '2.5.18 所需的路由表已被占用')
-
-
 def prepare(lan, gw):
     if LAN.exists():
-        require(read(LAN) == (lan, gw), '已有其他网关配置，请先运行 rollback')
+        require(read(LAN) == (lan, gw), '已有其他静态地址，请先运行 rollback')
         current(lan, gw)
         print('地址已经确认，没有创建新连接')
         return
@@ -143,10 +121,6 @@ def prepare(lan, gw):
     for key in ('method', 'addresses', 'gateway', 'dns', 'routes', 'routing-rules'):
         val = run('nmcli', '-g', 'ipv4.' + key, 'con', 'show', PROFILE)
         require(val in (('auto',) if key == 'method' else ('', '--')), '已有自定义 IPv4 配置，拒绝覆盖')
-    clean_policy()
-    require(GUARD not in tables() and run('sysctl', '-n', 'net.ipv4.ip_forward') == '0',
-            '已启用其他转发配置，拒绝覆盖')
-    run('nft', '-c', '-f', '-', data=render(lan, (BASE / 'guard.nft').read_text()))
     if str(lan.ip) not in [s.split('/')[0] for s in addresses()]:
         run('arping', '-D', '-I', IFACE, '-c', '3', '-w', '5', str(lan.ip))
     APPLIED.unlink(missing_ok=True)
@@ -212,50 +186,16 @@ def switch(action):
         APPLIED.unlink(missing_ok=True)
         run('nmcli', '-w', '35', 'con', 'up', PROFILE, 'ifname', IFACE)
         return
-    # The lock is released before starting services, whose own commands run separately.
     return True
-
-
-def activate():
-    lan, gw = read(LAN)
-    for attempt in range(40):
-        try:
-            current(lan, gw)
-            break
-        except (ValueError, subprocess.CalledProcessError):
-            if attempt == 39:
-                raise
-            time.sleep(1)
-    require(GUARD not in tables(), '已有同名表，拒绝接管')
-    require(run('sysctl', '-n', 'net.ipv4.ip_forward') == '0', '已有其他服务启用转发')
-    keys = ['net.ipv4.ip_forward', 'net.ipv4.conf.end0.forwarding'] + [
-        f'net.ipv4.conf.{dev}.send_redirects' for dev in ('all', 'default', IFACE)]
-    previous = [key + '=' + run('sysctl', '-n', key) for key in keys]
-    run('nft', '-f', '-', data=render(lan, (BASE / 'guard.nft').read_text()))
-    ACTIVE.write_text('\n'.join(previous) + '\n')
-    run(BASE / 'forwarding')
-
-
-def deactivate():
-    if not ACTIVE.exists():
-        return
-    # Never remove the filter if forwarding could not be disabled.
-    for pair in ACTIVE.read_text().splitlines():
-        if '.end0.' not in pair or Path('/sys/class/net/end0').exists():
-            run('sysctl', '-q', '-w', pair)
-    require(run('sysctl', '-n', 'net.ipv4.ip_forward') == '0', '转发尚未关闭，保留防护')
-    if GUARD in tables():
-        run('nft', 'delete', 'table', 'inet', GUARD)
-    ACTIVE.unlink()
 
 
 def rollback():
     require(LAN.exists(), '未保存静态地址。试配超时会自行回退')
-    profile()
-    run('systemctl', 'disable', '--now', 'rockpis-dns.service', 'v2raya.service')
-    clean_policy()
-    run('systemctl', 'disable', '--now', SERVICE)
-    require(not ACTIVE.exists() and GUARD not in tables(), '请先检查网关服务停止日志')
+    lan, gw = read(LAN)
+    current(lan, gw)
+    saved = run('nmcli', '-g', 'ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns',
+                'con', 'show', PROFILE).splitlines()
+    require(saved == ['manual', str(lan), str(gw), str(gw)], '连接已被修改，拒绝覆盖')
     run('nmcli', 'con', 'modify', PROFILE, *DHCP)
     LAN.unlink()
     print('5 秒后恢复原有 DHCP，请在主路由查询新地址。', flush=True)
@@ -269,7 +209,7 @@ def main():
     trial.add_argument('address')
     trial.add_argument('router')
     sub.add_parser('check-profile', help='check the wired profiles without changing networking')
-    for action in ('confirm', 'rollback', 'activate', 'deactivate', 'preflight', 'expire', 'apply-trial'):
+    for action in ('confirm', 'rollback', 'expire', 'apply-trial'):
         sub.add_parser(action)
     args = parser.parse_args()
     require(os.geteuid() == 0 and os.uname().release == '6.18.70-rockpis-v13-gw2',
@@ -278,14 +218,6 @@ def main():
     if args.action == 'check-profile':
         profile()
         print('[PASS] end0 有线连接检查通过，未修改网络')
-    elif args.action == 'preflight':
-        require(LAN.is_file() and not TRIAL.exists(), '尚未确认静态地址和网关保护')
-        current(*read(LAN))
-        require(ACTIVE.exists() and GUARD in tables(), '缺少网关保护')
-        clean_policy()
-    elif args.action in ('activate', 'deactivate'):
-        require(os.environ.get('INVOCATION_ID'), '仅限 systemd 服务调用')
-        (activate if args.action == 'activate' else deactivate)()
     else:
         with open('/run/rockpis-gateway.lock', 'a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -293,10 +225,8 @@ def main():
                 return prepare(*network(args.address, args.router))
             if args.action == 'rollback':
                 return rollback()
-            if not switch(args.action):
-                return
-        run('systemctl', 'enable', '--now', SERVICE)
-        print('网关保护已启用，请检查地址和规则。v2raya 需单独启动。')
+            if switch(args.action):
+                print('静态地址已保存。未修改防火墙或转发设置。')
 
 
 if __name__ == '__main__':
@@ -304,4 +234,4 @@ if __name__ == '__main__':
     try:
         main()
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
-        sys.exit(f'操作中止，未接管其他连接或清空规则。{exc}')
+        sys.exit(f'操作中止，{exc}')

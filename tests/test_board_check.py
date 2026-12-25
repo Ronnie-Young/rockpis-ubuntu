@@ -148,6 +148,15 @@ class BoardCheck(unittest.TestCase):
                         b.capacities(mem_kib, mib*1024)
                     sizes[mount] += 1
 
+    def test_cpu_name_requires_all_native_cores(self):
+        model = 'model name\t: RK3308 Cortex-A35\n'
+        for count in (0, 3, 4):
+            with patch.object(b, 'read', side_effect=['0-3', model * count]), \
+                 patch.object(b, 'result') as result, patch.object(Path, 'exists', return_value=False):
+                b.cpu()
+                found = [item for item in result.call_args_list if item.args[:2] == ('PASS', 'CPU 型号')]
+                self.assertEqual(len(found), int(count == 4))
+
     def test_pmu_registration(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

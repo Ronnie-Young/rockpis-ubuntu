@@ -1,8 +1,8 @@
 # 烧录和首次登录
 
-GW2 请从对应 Actions 运行下载 `rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz`。按[网关说明](GATEWAY.md)和 [GW2 报告](GW2.md)核对摘要和验证包，以下旧版命令中的文件名要换成实际下载的文件名。
+rc8 请使用 `rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz`。保留旧卡，用另一张 TF 验证。请勿把旧网关版的防火墙和服务覆盖到新系统。
 
-在 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 的 Assets 中选择 `.img.xz`，也可从成功的 Actions 运行中获取。无需解压。macOS 执行 `shasum -a 256 rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`，Linux 可用 `sha256sum rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz`。将输出与对应发布说明或构建 Summary 中的 SHA256 逐位比对，不一致就停止。LED 程序已经装在镜像内。
+在 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 的 Assets 中选择 `.img.xz`，也可从成功的 Actions 运行中获取。无需解压。macOS 执行 `shasum -a 256 rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz`，Linux 可用 `sha256sum rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz`。将输出与对应发布说明或构建 Summary 中的 SHA256 逐位比对，不一致就停止。LED 程序已经装在镜像内。
 
 ## 直接烧录
 
@@ -15,13 +15,13 @@ GW2 请从对应 Actions 运行下载 `rockpis-v13-ubuntu-26.04.1-arm64-gateway-
 使用 Python 3 和支持 `passwd -6` 的 OpenSSL，在工程根目录执行以下命令，将示例路径换成文件所在路径。程序会在终端隐藏输入，连续两次输入同一密码。请至少使用 12 个可打印字符，不要在命令行传入密码。
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --sha256 SHA256值 --password
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz --sha256 SHA256值 --password
 ```
 
 ### 让电脑生成密码
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz --sha256 SHA256值 --generate-password
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz --sha256 SHA256值 --generate-password
 ```
 
 每次生成一个独立的随机密码，保存到镜像旁的 `*-local.ssh.txt`，权限为 0600。密码不会打印到终端。该文件只留在自己的电脑，勿上传、同步或复制进 FAT 卷。请将密码保存在密码管理器中，或登录后用 `passwd` 更改，随后删除不再需要的明文文件。
@@ -29,7 +29,7 @@ python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.i
 ### 用 SSH 公钥
 
 ```bash
-python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04-arm64-minimal.img.xz ~/.ssh/id_ed25519.pub --sha256 SHA256值
+python3 scripts/personalize.py /path/to/rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz ~/.ssh/id_ed25519.pub --sha256 SHA256值
 ```
 
 公钥参数可与任一种密码选项合用。仅传公钥时没有可用账户密码。不能放私钥。以上操作都会验证下载件的 SHA256，保存一份新的 `*-local.img.xz` 及独立校验文件。原件不变，已有个人文件不会被覆盖。给另一块板制作副本时请用新的目录和凭据。

@@ -67,6 +67,7 @@ jobs:
             python3 -B "$test"
           done
           python3 -B scripts/audit-modules.py
+          bash -n tests/manual-lan.sh
           bash -n tests/gateway-https.sh
           mkdir -p work
           bash tests/zram.sh
@@ -74,7 +75,7 @@ jobs:
                         scripts/verify.sh scripts/verify-gateway.sh scripts/verify-drivers.sh; do
             bash -n "$script"
           done
-          echo "key=arm64-cross-gw2-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','scripts/config-audit.py','configs/kernel.conf','configs/gateway.*','configs/expansion.*','configs/gw1.config','configs/required','dts/**','manifests/patches.sha256','manifests/gw1-config.sha256') }}" >> "$GITHUB_OUTPUT"
+          echo "key=arm64-cross-gw2-v1-${{ hashFiles('scripts/kernel.sh','scripts/download.sh','scripts/config-audit.py','configs/kernel.conf','configs/gateway.*','configs/expansion.*','configs/gw1.config','configs/required','dts/**','patches/**','manifests/patches.sha256','manifests/gw1-config.sha256') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: linux
         with:
@@ -164,9 +165,10 @@ jobs:
             python3 -B "$test"
           done
           python3 -B scripts/audit-modules.py
+          bash -n tests/manual-lan.sh
           bash -n tests/gateway-https.sh
           bash -n scripts/kernel-diag.sh
-          echo "key=arm64-cross-gw2-diag-v1-${{ hashFiles('scripts/kernel-diag.sh','scripts/download.sh','scripts/config-audit.py','configs/kernel.conf','configs/gateway.*','configs/expansion.*','configs/gw1.config','configs/diagnostics.*','configs/required','dts/**','manifests/patches.sha256','manifests/gw1-config.sha256') }}" >> "$GITHUB_OUTPUT"
+          echo "key=arm64-cross-gw2-diag-v1-${{ hashFiles('scripts/kernel-diag.sh','scripts/download.sh','scripts/config-audit.py','configs/kernel.conf','configs/gateway.*','configs/expansion.*','configs/gw1.config','configs/diagnostics.*','configs/required','dts/**','patches/**','manifests/patches.sha256','manifests/gw1-config.sha256') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: diag
         with:
@@ -265,25 +267,41 @@ jobs:
             cache/stock/*.bmap
             cache/ref/
             cache/ubuntu-base-*.tar.gz
-            cache/installer_debian_arm64_2.5.18.deb*
       - name: Download checked inputs
         run: |
           python3 scripts/stock.py fetch
           scripts/rootfs.sh fetch
       - name: Assemble and verify Ubuntu 26.04 on ARM64
         run: sudo env SDNAND="$SDNAND" LED_MODE="$LED_MODE" ./build.sh assemble
+      - name: Test a manual package install and LAN sharing in an isolated ARM64 copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz
+          digest=$(sha256sum "output/$file")
+          while read -r hash name; do
+            scripts/download.sh "$RUNNER_TEMP/$name" "$hash" "https://github.com/v2rayA/v2rayA/releases/download/v2.5.18/$name"
+          done < manifests/v2raya.sha256
+          deb="$RUNNER_TEMP/installer_debian_arm64_2.5.18.deb"
+          test "$(tr -d '[:space:]' < "$deb.sha256.txt")" = "$(sha256sum "$deb" | cut -d' ' -f1)"
+          sudo unshare --net --mount --propagation private --pid --fork --kill-child --mount-proc \
+            bash tests/manual-lan.sh "$(readlink /proc/self/ns/net)" "$(readlink /proc/self/ns/mnt)" "$deb" \
+            | tee output/reports/manual-lan.txt
+          grep -Fq 'PASS isolated LAN client via http port 20171' output/reports/manual-lan.txt
+          grep -Fq 'PASS isolated LAN client via socks5 port 20170' output/reports/manual-lan.txt
+          echo "$digest" | sha256sum -c -
       - name: Record verification results and package versions
         run: |
           test "$(cat output/reports/source-commit.txt)" = "$GITHUB_SHA"
-          cat output/reports/{baseline.txt,gateway-tests.txt,v2raya-version.txt,runner-netns.txt}
+          cat output/reports/{baseline.txt,gateway-tests.txt,manual-lan.txt,runner-netns.txt}
           cat output/reports/{RESULT.txt,release,compiler,layout.json,led-tests.txt,hardware-tests.txt,ssh-tests.txt,grow.txt,driver-tests.txt,raw.sha256,downloads.sha256}
           echo '::group::System packages and services'
           cat output/reports/{packages.tsv,gw2-packages.tsv,enabled.txt,firmware.sha256,builder.tsv,led-config.txt,driver-test-help.txt}
           echo '::endgroup::'
-      - name: Save GW2 verification, checksums, configuration diff and package lists
+      - name: Save verification, checksums, configuration diff and package lists
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gateway-gw2-verification
+          name: minimal-verification
           path: output/reports/
           retention-days: 14
           if-no-files-found: error
@@ -291,7 +309,7 @@ jobs:
         id: image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: output/rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz
+          path: output/rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz
           archive: false
           retention-days: 14
           if-no-files-found: error
@@ -302,7 +320,7 @@ jobs:
           DIGEST: ${{ steps.image.outputs.artifact-digest }}
         run: |
           cd output
-          file=rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz
+          file=rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz
           echo "kernel=$(cat reports/release)" >> "$GITHUB_OUTPUT"
           sha256sum -c "$file.sha256"
           test "$DIGEST" = "$(cut -d' ' -f1 "$file.sha256")"
@@ -312,7 +330,7 @@ jobs:
             printf 'SHA256\n\n    %s\n\n' "$DIGEST"
             jq -r '.boot | "FAT16 `/boot` 总容量 \(.data_bytes / 1048576) MiB，已用 \(.used_bytes / 1024) KiB，剩余 \(.free_bytes / 1024) KiB。"' reports/layout.json
             echo '镜像已内置 LED 服务，登录后用 sudo set-leds 切换模式。'
-            echo 'GW2 默认 DHCP，v2rayA 停用。详见 gateway-gw2-verification 内的 GATEWAY.md。'
+            echo '通用镜像默认 DHCP，未预装 v2rayA 或 btop。手动安装与局域网验证见 minimal-verification 中的 manual-lan.txt 和 GATEWAY.md。'
             echo '配置差异见 config.diff。runner-netns.txt 只代表 CI 主机，仍需上板验收。'
             echo
             cat reports/RESULT.txt
@@ -339,7 +357,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.release_tag }}
-      FILE: rockpis-v13-ubuntu-26.04.1-arm64-gateway-gw2.img.xz
+      FILE: rockpis-v13-ubuntu-26.04.1-arm64-minimal.img.xz
       SHA256: ${{ needs.image.outputs.sha256 }}
     steps:
       - name: Fetch and verify the single XZ from this build
@@ -372,10 +390,10 @@ jobs:
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           {
             printf '适用早期 Radxa ROCK Pi S V1.3（RK3308）。%s。\n\n' "$STORAGE"
-            printf 'Ubuntu 26.04.1 LTS ARM64 Minimal · GW2，Linux %s。已通过构建与静态验证，等待实机测试。\n\n' "$KERNEL"
-            echo "固定 IP 试配会等待地址和默认路由就绪，保留 180 秒自动回退，并记录失败阶段。修正 [Cortex-A35 PMU 验收]($repo/blob/$GITHUB_SHA/docs/BOARD_CHECK.md)的误报。沿用 rc6 的内核和分区布局，未预装 btop。"
+            printf 'Ubuntu 26.04.1 LTS ARM64 Minimal，Linux %s。已通过构建与静态验证，等待实机测试。\n\n' "$KERNEL"
+            echo "内核在匹配的 ROCK Pi S 上提供 RK3308 Cortex-A35 型号字段，方便原版 btop 读取。保留 [180 秒固定 IP 试配回退]($repo/blob/$GITHUB_SHA/docs/GATEWAY.md)，确认地址不会改写防火墙或开启转发。"
             echo
-            echo "有线网络默认 DHCP。内置 v2rayA 2.5.18，网关和面板默认停用。详见[网关与回滚说明]($repo/blob/$GITHUB_SHA/docs/GATEWAY.md)。"
+            echo "有线网络默认 DHCP。未预装 v2rayA、代理核心、规则库或 btop。保留 nftables、TPROXY、REDIRECT、Socket 匹配、WireGuard 和 exFAT。"
             echo
             echo "1. 下载下方的 \`.img.xz\`，核对 SHA256，用 balenaEtcher 直接烧录到备用 TF 卡，保留原卡。"
             echo "2. 在可信隔离网络接入网线，上电后从路由器查询 rockpis 的 IP。执行 \`ssh -t rock@设备IP\`。"
@@ -383,14 +401,14 @@ jobs:
             printf "4. 运行 \`sudo set-leds\` 切换八种 LED 预设。此镜像的初始模式为 \`%s\`。\n\n" "$LED_MODE"
             echo "5. 用 \`sudo set-hardware\` 配置[排针、传感器和 USB]($repo/blob/$GITHUB_SHA/docs/PERIPHERALS.md)。USB Gadget 和 USB/IP 默认关闭，外设待实机验证。"
             echo "6. 登录后运行 \`sudo rockpis-check\` 和 \`sudo rockpis-gateway-check --expect stopped\`。驱动测试见 [GW2 验收说明]($repo/blob/$GITHUB_SHA/docs/GW2.md)。"
-            echo "7. 如需网关，按说明试配固定 IP。从新地址登录，在试配开始后 180 秒内执行 \`sudo rockpis-gateway confirm\`。成功后执行 \`sudo rockpis-gateway-check --expect ready\`，通过后再配置 v2rayA。"
+            echo "7. [手动安装与局域网共享]($repo/blob/$GITHUB_SHA/docs/GATEWAY.md)已在 ARM64 临时副本中用隔离客户端测试面板、HTTP 和 SOCKS5，仍需板端检查自己的网络和节点。"
             echo
             printf 'SHA256\n\n    %s  %s\n\n' "$SHA256" "$FILE"
             printf '[烧录说明](%s/blob/%s/docs/FLASHING.md) · [组件来源](%s/blob/%s/manifests/SOURCES.md) · [构建记录](%s/actions/runs/%s)\n' \
               "$repo" "$GITHUB_SHA" "$repo" "$GITHUB_SHA" "$repo" "$GITHUB_RUN_ID"
           } > notes.md
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "ROCK Pi S V1.3 · Ubuntu 26.04.1 ARM64 Minimal · GW2 · $TAG" --notes-file notes.md "$FILE"
+            --prerelease --title "ROCK Pi S V1.3 · Ubuntu 26.04.1 ARM64 Minimal · $TAG" --notes-file notes.md "$FILE"
           gh api "$api/releases/tags/$TAG" |
             jq -e --arg file "$FILE" --arg digest "sha256:$SHA256" '
               .prerelease and (.draft | not) and (.assets | length) == 1 and

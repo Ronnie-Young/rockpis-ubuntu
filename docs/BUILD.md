@@ -1,6 +1,6 @@
 # 构建与复现
 
-GW2 的复现参数、配置合并、检查项与产物见 [GW2 报告](GW2.md)；网关启用与回滚见[网关说明](GATEWAY.md)。以本次运行记录的提交为准。x86_64 内核任务先运行离线回归测试，再重建或恢复同一输入的内核。ARM64 镜像任务安装网关与驱动依赖，执行包版本、独立网络空间探测、模块、引导、驱动和文件系统检查。宿主机探测结论与目标板验收分开记录。
+rc8 使用 [GW2 驱动配置](GW2.md) 和本仓库的 [CPU 型号补丁](../patches/rk3308-cpuinfo-model.patch)。x86_64 任务交叉编译 Linux。ARM64 任务组装通用系统、校验 ext4 和 XZ，在隔离副本中执行[手动安装和局域网测试](GATEWAY.md)。副本用的安装包只下载到运行器临时目录，不进入镜像或构建缓存。单独运行 `./build.sh assemble` 只构建和校验镜像。完整云端测试和命令见 `build.yml`。
 
 推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。内核和镜像任务只申请 contents 读取权限，checkout 不保留凭据。两个构建任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
 
