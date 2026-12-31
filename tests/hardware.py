@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory(dir='work') as tmp:
         assert all(args.args[0] == 'sync' for args in actions.call_args_list)
     for base in trees:
         assert base.read_bytes() == (boot/'rockchip'/base.name).read_bytes()
-    print('PASS optional FAT files, rollback and preservation of both original DTBs')
+    print('PASS optional boot files, rollback and preservation of both original DTBs')
 
     for mode in usb.HID:
         proto, length, desc = usb.HID[mode]

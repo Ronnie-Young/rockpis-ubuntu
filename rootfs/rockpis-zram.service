@@ -1,12 +1,12 @@
 [Unit]
-Description=Compressed RAM swap for ROCK Pi S
-After=systemd-udev-trigger.service
+Description=Apply the ROCK Pi S set-memory swap policy
+After=systemd-udev-trigger.service systemd-sysctl.service local-fs.target rockpis-grow.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/rockpis/zram
+ExecStart=/usr/sbin/set-memory boot
 RemainAfterExit=true
-TimeoutStartSec=12s
+TimeoutStartSec=5min
 
 [Install]
 WantedBy=multi-user.target

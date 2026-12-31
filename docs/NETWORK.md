@@ -1,4 +1,4 @@
-# 网络与升级
+# 网络与软件包维护
 
 下文说明出厂设置。GW2 需手动[试配单口网关并核对回退](GATEWAY.md)。不要叠加 Netplan 静态地址或第二条有线连接。
 
@@ -22,4 +22,4 @@ sudo apt update
 
 板载蓝牙走 UART4。Linux [btrtl 的 8723DS 条目](https://github.com/torvalds/linux/blob/v6.18/drivers/bluetooth/btrtl.c#L174-L180)要求固件和配置。rc2 日志中 hci0 已枚举，随后加载 `rtl_bt/rtl8723ds_fw.bin` 返回 -2。新构建按[固件清单](../manifests/SOURCES.md)同时提供该文件和 `rtl_bt/rtl8723ds_config.bin`。请用 `sudo journalctl -k -b | grep -Ei 'bluetooth|rtl_bt'` 看初始化是否完成，再用 `bluetoothctl show` 和实际配对验证。不要用 USB 版 rtl8723d 文件改名代替。
 
-APT 使用 Ubuntu 官方 main 和 universe。升级前可用 `apt-get -s upgrade` 审核。未安装 Armbian BSP、flash-kernel、发行版内核或 U-Boot 更新包，偏好规则限制引导相关包，FAT 默认只读。手工 root 写盘、其它软件源或主动升级引导仍可能绕过。内核和固件安全更新应定期检查并重新构建，在备用卡试用后替换。
+APT 使用 Ubuntu 官方 main 和 universe。升级前可用 `apt-get -s upgrade` 审核。未安装 Armbian BSP、flash-kernel、发行版内核或 U-Boot 更新包，偏好规则限制引导相关包，旧 rc8 的 FAT 默认只读，新卡的 `/boot` 随根分区可写。手工 root 写盘、其它软件源或主动升级引导仍可能绕过。内核和固件安全更新应定期检查并重新构建，在备用卡试用后替换。

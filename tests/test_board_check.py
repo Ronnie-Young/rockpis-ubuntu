@@ -63,9 +63,9 @@ class BoardCheck(unittest.TestCase):
     def test_baseline(self):
         self.assertEqual(b.REQUIRED, (ROOT/'configs/required').read_text().splitlines())
         ids = dict(row.split('=', 1) for row in (ROOT/'configs/ids').read_text().splitlines())
-        self.assertEqual([b.ROOT_ID, b.BOOT_ID, b.DISK_ID, b.ROOT_UUID],
-                         [ids[k] for k in ['ROOT_PART', 'BOOT_PART', 'DISK_GUID', 'ROOT_UUID']])
-        self.assertEqual(b.ROOT_START, int(ids['ROOT_START']))
+        self.assertEqual([b.COMPACT_ID, b.SWAP_ID, b.COMPACT_DISK, b.COMPACT_UUID],
+                         [ids[k] for k in ['ROOT_PART', 'SWAP_PART', 'DISK_GUID', 'ROOT_UUID']])
+        self.assertEqual(b.COMPACT_START, int(ids['ROOT_START']))
         self.assertTrue(all(len(v) == 64 for v in b.BOOT_FILES.values()))
 
     def test_boot_reference(self):
@@ -95,6 +95,7 @@ class BoardCheck(unittest.TestCase):
         root = '/sys/devices/platform/ff480000.mmc/mmc_host/mmc1/mmc1:0001/block/'
         for n in ['mmcblk0', 'mmcblk1', 'mmcblk10']:
             self.assertEqual(b.disk_name(root+n+'/'+n+'p2'), n)
+            self.assertEqual(b.disk_name(root+n+'/'+n+'p1', True), n)
         for name in [root+'mmcblk0/mmcblk1p2', root+'mmcblk0/mmcblk0p1', '/dev/sda',
                      '/sys/devices/virtual/block/dm-0', root.replace('ff48', 'ff49')+'mmcblk0/mmcblk0p2']:
             with self.assertRaises(b.CheckError):
@@ -147,6 +148,39 @@ class BoardCheck(unittest.TestCase):
                     with self.assertRaisesRegex(b.CheckError, mount):
                         b.capacities(mem_kib, mib*1024)
                     sizes[mount] += 1
+
+    def test_active_hybrid_swap_not_pending_config(self):
+        files = {
+            '/proc/meminfo': 'MemTotal: 495616 kB\nMemAvailable: 276480 kB',
+            '/proc/uptime': '3600 200', '/proc/loadavg': '0.5 0.2 0.1',
+            '/proc/swaps': ('Filename Type Size Used Priority\n/dev/zram0 partition 327680 0 100\n'
+                            '/var/lib/rockpis-memory/swapfile file 262140 0 10'),
+            '/run/rockpis-memory.json': '{"zram_mib":320,"disk_mib":256,"swappiness":60}',
+        }
+        with patch.object(Path, 'exists', return_value=True), patch.object(b.os, 'sysconf', return_value=4096), \
+                patch.object(b, 'read', side_effect=lambda path: files[str(path)]):
+            self.assertEqual(b.memory(), (495616, 327680, 320))
+            files['/proc/swaps'] = files['/proc/swaps'].removesuffix(' 10') + ' 9'
+            with self.assertRaises(b.CheckError):
+                b.memory()
+
+    def test_zswap_partition_not_zram(self):
+        files = {
+            '/proc/meminfo': 'MemTotal: 495616 kB\nMemAvailable: 276480 kB',
+            '/proc/uptime': '3600 200', '/proc/loadavg': '0.5 0.2 0.1',
+            '/proc/swaps': 'Filename Type Size Used Priority\n/dev/testp2 partition 262140 0 10',
+            '/run/rockpis-memory.json': '{"zram_mib":0,"disk_mib":256,"zswap_pct":10}',
+            '/sys/module/zswap/parameters/enabled':'Y', '/sys/module/zswap/parameters/max_pool_percent':'10',
+            str(b.SWAP_MIB):'256',
+        }
+        with patch.object(Path, 'exists', return_value=True), patch.object(Path, 'is_file', return_value=True), \
+                patch.object(Path, 'resolve', return_value=Path('/dev/testp2')), \
+                patch.object(b.os, 'sysconf', return_value=4096), \
+                patch.object(b, 'read', side_effect=lambda path: files[str(path)]):
+            self.assertEqual(b.memory(), (495616, 0, 0))
+            files['/sys/module/zswap/parameters/enabled'] = 'N'
+            with self.assertRaisesRegex(b.CheckError, 'ZSWAP'):
+                b.memory()
 
     def test_cpu_name_requires_all_native_cores(self):
         model = 'model name\t: RK3308 Cortex-A35\n'

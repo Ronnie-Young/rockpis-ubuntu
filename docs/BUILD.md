@@ -4,17 +4,31 @@ rc8 使用 [GW2 驱动配置](GW2.md) 和本仓库的 [CPU 型号补丁](../patc
 
 推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。内核和镜像任务只申请 contents 读取权限，checkout 不保留凭据。两个构建任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
 
-| kernel_only | sdnand | 结果 |
-|---|---|---|
-| 否 | 否 | 正常 TF 版，建议首次使用 |
-| 否 | 是 | TF 启动，实验性启用板载四线 SD NAND，只做枚举 |
-| 是 | 任意 | 仅 Image、模块、DTB、配置和编译信息 |
+### 手动构建
 
-完整构建时，`led_mode` 下拉框决定开机后服务采用的[预设](LED_CONTROL.md)，默认 `io`。更改 LED 不需要重编内核。x86_64 任务通过 [Actions 缓存](https://github.com/actions/cache/blob/main/restore/README.md)交给 ARM64 任务同一份 kernel.tar。ARM64 先比对本次上游任务计算的整包 SHA256，再核对输入哈希和包内清单。缓存不可用或摘要不符时停止装配，可以手动重跑完整工作流。
+保留默认选项，点击 **Run workflow** 即可构建完整 TF 镜像，不发布。推送、PR 和定时任务均不会触发。运行标题会标明目标、是否允许复用和发布标签。
 
-`diagnostic_kernel` 默认不勾选；勾选后会额外运行独立的 `kernel-diag` 任务，只产出 `linux-arm64-gw2-diag` 诊断内核（ftrace/debugfs，不进入镜像，也不是 `image`/`release` 的依赖）。普通镜像只使用 `configs/expansion.config`，不包含诊断覆盖层。
+| `target` | 产物 |
+|---|---|
+| `image`（默认） | 可烧录的 Ubuntu 镜像和验证包 |
+| `kernel` | 标准内核、模块、DTB、配置和编译信息 |
+| `image+diagnostic` | 完整镜像和验证包，另附诊断内核 |
+| `kernel+diagnostic` | 标准内核包和独立诊断内核包 |
+
+- `reuse_kernel` 默认开启。匹配输入时复用内核。取消勾选后，本次标准内核使用运行 ID 和重试序号隔离缓存，诊断内核跳过缓存。x86_64 仍用 [Actions 缓存](https://github.com/actions/cache/blob/main/restore/README.md) 把本次 kernel.tar 交给 ARM64，装配前核对整包 SHA256、输入哈希和文件清单。
+- `swap_mib` 仅对完整镜像生效。单位 MiB，可选 64、128、256、512、1024，默认 256。首次启动时分区，开机后的交换策略由 [set-memory](MEMORY.md) 管理。仅改此值可以复用内核。
+- `sdnand` 和 `led_mode` 仅对镜像生效。默认从 TF 启动，不启用四线 SD NAND，使用 [io 灯效](LED_CONTROL.md)。启用实验性 SD NAND 只改变存储枚举，启动盘仍是 TF。
+- `release_tag` 留空只构建。填写标签只允许 main 上的镜像目标，规则见下文。
+- `kernel-diag` 单独生成 `linux-arm64-gw2-diag`，包含 ftrace 和 debugfs。诊断包不进入普通镜像，也不作为发布任务的依赖。
+- 通过 CLI 或 API 调用时，用 `target` 代替旧的 `kernel_only` 和 `diagnostic_kernel` 两个开关。内核版本、补丁和压缩方式仍按仓库固定输入执行。
 
 Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 的证书集合，通过 [APT 的 CAInfo](https://manpages.ubuntu.com/manpages/resolute/man1/apt-transport-https.1.html) 显式指定，保留 TLS 主机、证书和归档签名校验。装好后清除临时文件并用目标软件包刷新信任库。脚本下载并校验 stock 及 Ubuntu Base，使用私有挂载命名空间、独立的 /dev 和临时 /run。文件系统直接在普通文件内用 mkfs.ext4 -d 和 mtools 生成，无需向磁盘设备写镜像。两个任务均成功后下载成品。失败时先看第一个失败步骤，装配阶段失败还会尽量保留 reports 供排查。
+
+## 镜像大小
+
+[打包脚本](../scripts/pack-root.sh) 把文件写入临时 ext4，按实际分配的块数重新打包，直到文件、日志和元数据占用稳定。给扩容前的 machine-id 和操作记录留 1 MiB，再向上对齐到整 MiB。原始镜像只含 16 MiB 引导区、实测 ext4 和盘尾 33 个 GPT 扇区。临时工作空间和空白 swap 都不随镜像发布。
+
+构建摘要和 `output/reports/layout.json` 给出 `rootfs.bytes`、`rootfs.allocated_bytes`、`image_bytes`、`swap_mib` 和 `minimum_card_mib`。最低容量按整 MiB 上取整，只保证能放下布局。还要给日志以外的系统写入、软件、数据库和临时文件留空间。不要用 XZ 压缩包大小估算卡容量。
 
 ## 外设与工具
 
@@ -26,19 +40,19 @@ Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 
 
 内核任务检查 [必需配置](../configs/required)、[GW2 增量](../configs/expansion.required)和 [249 个模块](../configs/expansion.modules)，用 `DTC_FLAGS=-@` 保留设备树符号，将同一校验过的 Linux 源码中的 tools/usb/usbip 交给 ARM64 任务。[装配脚本](../scripts/hardware.sh) 用运行器的 autotools、libtool 和 libudev-dev 编译 usbip 和 usbipd，目标系统保留运行库。GPIO、I²C、SPI、IIO、ALSA、传感器和设备树工具由 Ubuntu 安装。软件包清单和编译工具版本在当次工作流日志中。
 
-[生成脚本](../scripts/overlays.py) 从同一份[配置表](../hardware/profiles.py)生成 DTBO。板端用 fdtoverlay 合并成完整 DTB，以兼容旧 U-Boot，默认不合并。每次装配由 [verify.sh](../scripts/verify.sh) 从 FAT 和 ext4 回读检查，执行[外设测试](../tests/hardware.py)。修改内核选项、BSP 或引脚配置后要完整重跑。仅运行 kernel 任务不能覆盖打包和外设测试。
+[生成脚本](../scripts/overlays.py) 从同一份[配置表](../hardware/profiles.py)生成 DTBO。板端用 fdtoverlay 合并成完整 DTB，以兼容旧 U-Boot，默认不合并。每次装配由 [verify.sh](../scripts/verify.sh) 从 ext4 回读启动文件和系统工具，执行[外设测试](../tests/hardware.py)。修改内核选项、BSP 或引脚配置后要完整重跑。仅运行 kernel 任务不能覆盖打包和外设测试。
 
 `scripts/verify-drivers.sh` 在镜像验证阶段回读 ext4：检查最终配置、249 个新增模块的 modinfo/vermagic/depmod 依赖/ARM64 ELF、驱动 alias、固件映射、新增包架构与大小、工具可执行位，以及没有 WireGuard 私钥/配置/启用单元、没有 ModemManager 或默认 qdisc。板端只读入口 `sudo rockpis-check` 在 GW2 上还会读取 `/usr/lib/rockpis/expansion.required|modules`；主动测试 `sudo rockpis-driver-test --network|--storage` 不在构建中运行，必须由用户在目标板显式选择。详见 [GW2 报告](GW2.md)。
 
 ## 产物和发布
 
-[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。完整构建使用 [upload-artifact 的单文件上传](https://github.com/actions/upload-artifact#upload-an-individual-file-unzipped)，只交付可烧录的 `.img.xz`，保留 14 天。上传后比对 Actions 文件摘要和本次镜像 SHA256，在 Summary 显示下载链接和校验值。验证与软件版本见 image 任务的 Record verification results and package versions。显式选择 kernel_only 时只给内核包，保留 7 天。
+[Actions 构件](https://docs.github.com/zh/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)用于逐次构建和诊断，需要登录 GitHub 并在保留期内下载。[Releases](https://docs.github.com/zh/repositories/releasing-projects-on-github/about-releases) 面向按版本分发，需要对应 Git 标签。完整构建使用 [upload-artifact 的单文件上传](https://github.com/actions/upload-artifact#upload-an-individual-file-unzipped) 提供可烧录的 `.img.xz`。上传后比对 Actions 返回的摘要和本次构建的 SHA256，在 Summary 显示下载链接和校验值。镜像和验证包 `minimal-verification` 保留 14 天。选择 `kernel` 时只提供内核包，保留 7 天。
 
 ### 手动发布候选镜像
 
-在 main 手动运行完整构建。日常测试将 `release_tag` 留空，跳过发布。要公开发布，请明确填写新的候选标签，例如 `v26.04-rc1`。该选项会在镜像验证通过后，按指定标签公开本次构建的镜像。用户在仓库的 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 页面下载文件，SHA256 见该版本说明。
+在 main 手动运行完整构建。`release_tag` 留空只构建。填写新候选标签（如 `v26.04-rc9`）时，验证通过后将镜像发布到 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases)。SHA256 见版本说明。
 
-只有单独的 release 任务申请 actions 读权限和 contents 写权限。它从本次运行取回原始 XZ，核对提交、构建号、文件名、SHA256 与 XZ 完整性，再用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 将该版本指向已验证的提交，并核对[附件摘要](https://docs.github.com/en/rest/releases/assets)。发现同名标签会停止，不覆盖旧版本。若发布中断，先核对草稿、标签和附件状态再操作。每个版本只附加一个镜像。GitHub 自带的 Source code 链接用于查看源码。
+只有 release 任务申请 actions 读权限和 contents 写权限。它从本次运行取回镜像，核对提交、构建号、文件名、SHA256 和 XZ 完整性，再用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 发布到已验证的提交，确认只有一个镜像附件且[摘要](https://docs.github.com/en/rest/releases/assets)一致。发现同名标签会停止，不覆盖旧版本。若发布中断，先核对草稿、标签和附件状态再操作。GitHub 自带的 Source code 链接用于查看源码。
 
 ## 隔离 Linux
 
@@ -55,7 +69,7 @@ sudo ./build.sh image
 sudo ./build.sh verify
 ```
 
-`sudo ./build.sh all` 串行执行准备、内核、原厂分析和引导提取、LED、用户空间、打包及验证。如需预设蓝灯心跳和绿灯常亮，执行 `sudo env LED_MODE=classic ./build.sh all`，分步构建时 rootfs 和 verify 应使用相同的 LED_MODE。需要实验性 SD NAND 识别时对 image 和 verify 同时传入 `sudo env SDNAND=1`。bootloader 与 analyze-stock 共用同一个有校验的提取操作。Linux x86_64 使用 aarch64-linux-gnu-gcc，AArch64 可原生编译。Dockerfile 提供依赖环境，装配需要 mount 和 unshare 权限，普通受限容器不能运行全部步骤。macOS 可以直接用 GitHub 或在独立 ARM64 Linux 虚拟机中按上述步骤运行。无需本地编译。
+`sudo ./build.sh all` 串行执行准备、内核、原厂分析和引导提取、LED、用户空间、打包及验证。如需预设蓝灯心跳和绿灯常亮，执行 `sudo env LED_MODE=classic ./build.sh all`，分步构建时 rootfs 和 verify 应使用相同的 LED_MODE。调整磁盘交换分区时，给 rootfs 和 verify 传入相同的 `SWAP_MIB`，例如 `sudo env SWAP_MIB=128 ./build.sh all`。需要实验性 SD NAND 识别时对 image 和 verify 同时传入 `sudo env SDNAND=1`。bootloader 与 analyze-stock 共用同一个有校验的提取操作。Linux x86_64 使用 aarch64-linux-gnu-gcc，AArch64 可原生编译。Dockerfile 提供依赖环境，装配需要 mount 和 unshare 权限，普通受限容器不能运行全部步骤。macOS 可以直接用 GitHub 或在独立 ARM64 Linux 虚拟机中按上述步骤运行。无需本地编译。
 
 `cache/` 缓存上游文件并校验 SHA256，`.part` 支持续传。相同输入可复用内核构建树。失败的根目录在下次 rootfs 开始时重新创建。工作流只缓存公共下载和固定输入的 kernel.tar，不缓存已个性化系统。缓存命中时编译日志应查最初生成缓存的运行，编译器信息仍在 kernel.tar 内。若需全量复查，可删除仓库 Actions 设置中本工程的对应缓存后手动重建。
 

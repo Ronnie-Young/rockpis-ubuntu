@@ -32,6 +32,12 @@ DISK_ID = 'e80add76-4647-41dd-a5c8-c130d1300003'
 ROOT_UUID = '4e0a56a4-df52-406e-b776-8b7b15e92604'
 LEGACY_ROOT_START = 262144
 ROOT_START = 165888
+COMPACT_START = 32768
+COMPACT_DISK = '87e123c2-06e0-47c8-a527-9f72643b25a0'
+COMPACT_ID = '694eca04-8390-4efe-91d8-257958ad7d89'
+COMPACT_UUID = '3bb8c0a3-d826-4a67-b3f1-0915317fa2a8'
+SWAP_ID = '603c6e48-6557-4b79-8b80-97006d8025df'
+SWAP_MIB = Path('/usr/lib/rockpis/swap-mib')
 MIB = 1024*1024
 # Exact ranges verified in the 20210924 stock image. No arbitrary device parameter.
 REGIONS = (
@@ -198,20 +204,60 @@ def memory():
     result('INFO', 'Linux 内存', f'总量 {total:.1f} MiB，可用 {avail:.1f} MiB，物理容量以 DDR 日志为准')
     result('INFO', '运行时间与 1 分钟负载',
            f"{float(read('/proc/uptime').split()[0])/3600:.2f} h，{float(read('/proc/loadavg').split()[0]):.2f}")
-    swaps = {row[0]: int(row[2]) for row in
-             (line.split() for line in read('/proc/swaps').splitlines()[1:])}
-    require('/dev/zram0' in swaps, 'zram0 未启用')
-    result('PASS', 'zram0', f"{swaps['/dev/zram0']/1024:g} MiB 交换容量")
-    if any(not p.startswith('/dev/zram') for p in swaps):
+    devices = {row[0]: (int(row[2]), int(row[4])) for row in
+               (line.split() for line in read('/proc/swaps').splitlines()[1:])}
+    swaps = {k: v[0] for k, v in devices.items()}
+    # Compare with the policy applied at boot, never with a pending edit.
+    record = Path('/run/rockpis-memory.json')
+    expected = None
+    managed = {'/dev/zram0'}
+    if record.exists():
+        policy = json.loads(read(record))
+        expected, disk = policy['zram_mib'], policy['disk_mib']
+        require(type(expected) is int and ((expected == 0 and '/dev/zram0' not in swaps) or
+                (64 <= expected <= total and devices.get('/dev/zram0', (0, 0))[1] == 100)),
+                '运行中的 zram 容量记录或优先级有误')
+        if 'limit_mib' in policy:
+            require(int(read('/sys/block/zram0/mm_stat').split()[3]) == policy['limit_mib'] * MIB,
+                    'ZRAM 内存池上限与开机记录不符')
+        if 'zswap_pct' in policy:
+            require(not expected and disk and read('/sys/module/zswap/parameters/enabled') in ('Y', '1')
+                    and int(read('/sys/module/zswap/parameters/max_pool_percent')) == policy['zswap_pct'],
+                    'ZSWAP 状态或缓存上限与开机记录不符')
+            result('PASS', 'ZSWAP', f"内存池上限 {policy['zswap_pct']}%")
+        if disk:
+            path = '/var/lib/rockpis-memory/swapfile'
+            if SWAP_MIB.is_file():
+                path = str(Path('/dev/disk/by-partuuid', SWAP_ID).resolve(strict=True))
+                require(disk == int(read(SWAP_MIB)), '磁盘交换分区与构建选项不符')
+            require(type(disk) is int and 64 <= disk <= 1024 and
+                    devices.get(path) == (disk * 1024 - os.sysconf('SC_PAGE_SIZE') // 1024, 10),
+                    '磁盘交换大小或优先级有误')
+            managed.add(path)
+            result('PASS', '磁盘交换', f'{path} {disk} MiB，优先级 10')
+    elif SWAP_MIB.is_file():
+        raise CheckError('未找到开机策略，请查看 rockpis-zram 和 rockpis-grow 日志')
+    if expected != 0:
+        require('/dev/zram0' in swaps, 'zram0 未启用')
+        result('PASS', 'zram0', f"{swaps['/dev/zram0']/1024:g} MiB 交换容量")
+    if swaps.keys() - managed:
         result('WARN', '存在额外的磁盘交换设备或文件')
-    return int(values['MemTotal']), swaps['/dev/zram0']
+    return int(values['MemTotal']), swaps.get('/dev/zram0', 0), expected
 
 
-def capacities(mem_kib, swap_kib):
-    expected = 256 if mem_kib >= 393216 else 128
+def capacities(mem_kib, swap_kib, expected=None, compact=False):
+    if expected is None:
+        expected = 256 if mem_kib >= 393216 else 128
     require(swap_kib == expected*1024, f'zram0 交换容量应为 {expected} MiB，实测 {swap_kib} KiB')
-    require(int(read('/sys/block/zram0/disksize')) == expected*MIB+os.sysconf('SC_PAGE_SIZE'),
-            'zram0 总容量与交换区头页不符')
+    if expected:
+        require(int(read('/sys/block/zram0/disksize')) == expected*MIB+os.sysconf('SC_PAGE_SIZE'),
+                'zram0 总容量与交换区头页不符')
+    if compact:
+        for path in ('/tmp', '/boot'):
+            require(command('findmnt', '-nro', 'TARGET', '-T', path) == '/', path+' 应在根文件系统内')
+        require(stat.S_IMODE(os.stat('/tmp').st_mode) == 0o1777, '/tmp 权限异常')
+        result('PASS', '统一根分区', '/boot 和 /tmp 均在 ext4 根分区')
+        return
     require(command('findmnt', '-nro', 'FSTYPE', '-M', '/tmp') == 'tmpfs', '/tmp 未挂载 tmpfs')
     for mount, mib in (('/tmp', 128), ('/boot', 64)):
         fs = os.statvfs(mount)
@@ -228,7 +274,8 @@ def thermal():
 
 
 def gpt(read_at, sectors, root_start=LEGACY_ROOT_START):
-    require(root_start in (LEGACY_ROOT_START, ROOT_START) and sectors > root_start+33, '卡容量或根分区起点不符合布局')
+    compact = root_start == COMPACT_START
+    require(root_start in (LEGACY_ROOT_START, ROOT_START, COMPACT_START) and sectors > root_start+33, '卡容量或根分区起点不符合布局')
     copies = []
     for now, other, table in ((1, sectors-1, 2), (sectors-1, 1, sectors-33)):
         raw = read_at(now*512, 512)
@@ -238,12 +285,24 @@ def gpt(read_at, sectors, root_start=LEGACY_ROOT_START):
                 (b'EFI PART', 65536, 92, now, other, table, 128, 128),
                 'GPT 主表或末尾备份表位置异常，请查 sudo journalctl -b -u rockpis-grow')
         require(zlib.crc32(raw[:16]+bytes(4)+raw[20:92]) == crc, 'GPT 表头 CRC 异常')
-        require(str(uuid.UUID(bytes_le=guid)) == DISK_ID and 34 <= first <= 64 and last == sectors-34,
+        require(str(uuid.UUID(bytes_le=guid)) == (COMPACT_DISK if compact else DISK_ID) and 34 <= first <= 64 and last == sectors-34,
                 '磁盘标识或 GPT 可用边界不匹配')
         entries = read_at(pos*512, 16384)
         require(zlib.crc32(entries) == check_crc, 'GPT 分区表 CRC 异常')
         copies.append((first, last, entries))
     require(copies[0] == copies[1] and not any(entries[256:]), 'GPT 副本不一致或有额外分区')
+    if compact:
+        mib = int(read(SWAP_MIB))
+        require(mib in (64, 128, 256, 512, 1024), '未知 swap 分区大小')
+        limit = (sectors-33)//2048*2048
+        start = limit-mib*2048
+        for i, part_id, kind, bounds in (
+            (0, COMPACT_ID, '0fc63daf-8483-4772-8e79-3d69d8477de4', (COMPACT_START, start-1, 4)),
+            (128, SWAP_ID, '0657fd6d-a4ab-43c4-84e5-0933c84b4f4f', (start, limit-1, 0))):
+            require(start > COMPACT_START and str(uuid.UUID(bytes_le=entries[i:i+16])) == kind
+                    and str(uuid.UUID(bytes_le=entries[i+16:i+32])) == part_id
+                    and struct.unpack_from('<QQQ', entries, i+32) == bounds, '根分区或 swap 身份、边界不符')
+        return start-COMPACT_START
     for i, start, part_id in [(0, 32768, BOOT_ID), (128, root_start, ROOT_ID)]:
         begin, end = struct.unpack_from('<QQ', entries, i+32)
         require(begin == start and str(uuid.UUID(bytes_le=entries[i+16:i+32])) == part_id,
@@ -252,32 +311,39 @@ def gpt(read_at, sectors, root_start=LEGACY_ROOT_START):
     return end-root_start+1
 
 
-def disk_name(path):
-    match = re.search(r'/ff480000\.mmc/.*/block/(mmcblk[0-9]+)/\1p2$', str(path))
-    require(match, '根分区不是 ff480000 控制器上的 TF 第二分区，拒绝访问磁盘')
+def disk_name(path, compact=False):
+    match = re.search(r'/ff480000\.mmc/.*/block/(mmcblk[0-9]+)/\1p'+('1' if compact else '2')+'$', str(path))
+    require(match, '根分区与 TF 控制器或分区编号不符')
     return match.group(1)
 
 
 def tf(report=True):
     dev = os.stat('/').st_dev
     node = Path(f'/sys/dev/block/{os.major(dev)}:{os.minor(dev)}').resolve(strict=True)
-    disk = disk_name(node)
-    require(read(node/'partition') == '2' and int(read(node/'start')) in (LEGACY_ROOT_START, ROOT_START) and
+    start = int(read(node/'start'))
+    compact = start == COMPACT_START
+    disk = disk_name(node, compact)
+    require(read(node/'partition') == ('1' if compact else '2') and start in (LEGACY_ROOT_START, ROOT_START, COMPACT_START) and
             (Path('/sys/class/block')/disk).resolve(strict=True) == node.parent,
             'TF 根设备标识不符')
-    require(command('findmnt', '-nro', 'FSTYPE', '-M', '/') == 'ext4' and
-            command('findmnt', '-nro', 'FSTYPE', '-M', '/boot') == 'vfat' and
-            command('findmnt', '-nro', 'SOURCE', '-M', '/boot') == '/dev/'+disk+'p1',
-            '需要同一张 TF 上的 ext4 根分区和 FAT 启动分区')
-    for guid, suffix in [(ROOT_ID, 'p2'), (BOOT_ID, 'p1')]:
+    require(command('findmnt', '-nro', 'FSTYPE', '-M', '/') == 'ext4', '根卷不是 ext4')
+    if compact:
+        require(command('findmnt', '-nro', 'TARGET', '-T', '/boot') == '/', '/boot 应在根分区')
+        pairs = [(COMPACT_ID, 'p1'), (SWAP_ID, 'p2')]
+    else:
+        require(command('findmnt', '-nro', 'FSTYPE', '-M', '/boot') == 'vfat' and
+                command('findmnt', '-nro', 'SOURCE', '-M', '/boot') == '/dev/'+disk+'p1',
+                '需要同一张 TF 上的 FAT 启动分区')
+        pairs = [(ROOT_ID, 'p2'), (BOOT_ID, 'p1')]
+    for guid, suffix in pairs:
         expected = Path('/dev/'+disk+suffix)
         require(Path('/dev/disk/by-partuuid', guid).resolve(strict=True) == expected,
                 '运行分区 PARTUUID 不匹配')
-    require(Path('/dev/disk/by-uuid', ROOT_UUID).resolve(strict=True) == Path('/dev/'+disk+'p2'),
+    require(Path('/dev/disk/by-uuid', COMPACT_UUID if compact else ROOT_UUID).resolve(strict=True) == Path('/dev/'+node.name),
             '根文件系统 UUID 不匹配')
     require(read(node.parent/'queue/logical_block_size') == '512', '仅接受 512 字节逻辑扇区')
     require(not os.statvfs('/').f_flag & os.ST_RDONLY, '根文件系统为只读')
-    if not os.statvfs('/boot').f_flag & os.ST_RDONLY:
+    if not compact and not os.statvfs('/boot').f_flag & os.ST_RDONLY:
         result('WARN', '启动分区当前可写')
     if report:
         result('PASS', 'TF 启动和文件系统', '/dev/'+disk+'，ext4 根分区可写')
@@ -298,7 +364,8 @@ def root_blocks(node, sectors):
     finally:
         os.close(fd)
     require(len(sb) == 1024, '根分区 ext4 超级块短读')
-    require(sb[56:58] == b'\x53\xef' and str(uuid.UUID(bytes=sb[104:120])) == ROOT_UUID,
+    expected_uuid = COMPACT_UUID if node.name.endswith('p1') else ROOT_UUID
+    require(sb[56:58] == b'\x53\xef' and str(uuid.UUID(bytes=sb[104:120])) == expected_uuid,
             'ext4 超级块不匹配')
     require(struct.unpack_from('<I', sb, 24)[0] == 2, 'ext4 块大小与镜像的 4096 字节不符')
     blocks = struct.unpack_from('<I', sb, 4)[0] | (struct.unpack_from('<I', sb, 336)[0] << 32)
@@ -332,8 +399,8 @@ def layout(node, mem=None):
         for name, off, length, expected in REGIONS:
             require(hashlib.sha256(part(off, length)).hexdigest() == expected, name+' 与原厂基准不一致')
         result('PASS', '原厂引导区', 'idbloader、U-Boot、trust 哈希一致')
-    if root_start == ROOT_START and mem:
-        check('文件系统与交换容量', capacities, *mem)
+    if root_start in (ROOT_START, COMPACT_START) and mem:
+        check('文件系统与交换容量', capacities, *mem, root_start == COMPACT_START)
     blocks = root_blocks(node, size)
     require(Path('/var/lib/rockpis/grown').is_file(), '首次扩容标记缺失，请等初始化完成后重试')
     free = os.statvfs('/')

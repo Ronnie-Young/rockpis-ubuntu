@@ -1,0 +1,567 @@
+#!/usr/bin/python3 -I
+"""ROCK Pi S swap policy. Read-only by default. Apply once at boot."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import select
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+import tty
+
+MIB = 1024 * 1024
+PROC = Path('/proc')
+ZRAM = Path('/sys/block/zram0')
+ZSWAP = Path('/sys/module/zswap/parameters')
+CONFIG = Path('/etc/rockpis-memory.json')
+ACTIVE = Path('/run/rockpis-memory.json')
+STATE = Path('/var/lib/rockpis-memory')
+SWAP = STATE / 'swapfile'
+PARTITION = Path('/usr/lib/rockpis/swap-mib')
+DEFAULTS = dict(mode='zram', zram='auto', swap='256MiB', swappiness='auto',
+                zram_limit='none', zswap='10%')
+MODE_NAMES = dict(zram='ZRAM only', disk='TF only', hybrid='A / Hybrid',
+                  zswap='B / ZSWAP', off='Off')
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read(path, default='?'):
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return default
+
+
+def entries(path):
+    return {parts[0].rstrip(':'): int(parts[1]) for line in path.read_text().splitlines()
+            if len(parts := line.split()) >= 2 and parts[1].isdigit()}
+
+
+def swaps():
+    return [line.split() for line in (PROC / 'swaps').read_text().splitlines()[1:]]
+
+
+def defaults():
+    return dict(DEFAULTS, mode='hybrid') if PARTITION.is_file() else DEFAULTS.copy()
+
+
+def supports_zswap():
+    return all((ZSWAP / name).is_file() for name in ('enabled', 'max_pool_percent'))
+
+
+def cache_active():
+    return read(ZSWAP / 'enabled').lower() in ('1', 'y', 'yes')
+
+
+def load():
+    if not os.path.lexists(CONFIG):
+        return defaults()
+    meta = CONFIG.lstat()
+    require(stat.S_ISREG(meta.st_mode) and meta.st_uid == 0 and not meta.st_mode & 0o022
+            and meta.st_size <= 1024, 'Unsafe memory settings file')
+    data = json.loads(CONFIG.read_text())
+    # Older board-tool bundles only saved the first four fields.
+    if isinstance(data, dict) and data.keys() == {'mode', 'zram', 'swap', 'swappiness'}:
+        data = {**DEFAULTS, **data}
+    require(isinstance(data, dict) and data.keys() == DEFAULTS.keys()
+            and all(isinstance(v, str) for v in data.values()), 'Invalid settings, use sudo set-memory reset')
+    return data
+
+
+def size(value, ram):
+    match = re.fullmatch(r'([1-9][0-9]{0,3})(MiB|M|GiB|G|%)?', value)
+    require(match, 'Use a whole size in MiB or a percentage, e.g. 256MiB or 50%')
+    n = int(match[1])
+    if match[2] == '%':
+        return n * ram // (100 * 1024)
+    return n * 1024 if match[2] in ('G', 'GiB') else n
+
+
+def resolve(settings, ram):
+    mode = settings['mode']
+    require(mode in MODE_NAMES, 'Invalid swap mode')
+    z = settings['zram']
+    z = (256 if ram >= 384 * 1024 else 128) if z == 'auto' else size(z, ram)
+    require(64 <= z <= ram // 1024, 'ZRAM must be at least 64 MiB and at most MemTotal')
+    limit = settings['zram_limit']
+    if limit != 'none':
+        limit = size(limit, ram)
+        require(16 <= limit <= z, 'ZRAM pool limit must be 16 MiB to the logical ZRAM size')
+    if PARTITION.is_file() and mode in ('disk', 'hybrid', 'zswap'):
+        disk = int(read(PARTITION))
+        require(disk in (64, 128, 256, 512, 1024), 'Invalid partition size record')
+    else:
+        disk = size(settings['swap'], ram)
+    require(64 <= disk <= 1024, 'Disk swap must be 64 to 1024 MiB')
+    value = settings['swappiness']
+    if value == 'auto':
+        value = '100' if mode == 'zram' else '60'
+    require(re.fullmatch(r'[0-9]{1,3}', value) and int(value) <= 200, 'Swappiness must be 0..200 or auto')
+    policy = dict(zram_mib=z if mode in ('zram', 'hybrid') else 0,
+                  disk_mib=disk if mode in ('hybrid', 'disk', 'zswap') else 0, swappiness=int(value))
+    if policy['zram_mib'] and limit != 'none':
+        policy['limit_mib'] = limit
+    if mode == 'zswap':
+        require(supports_zswap(), 'ZSWAP unavailable on this kernel. Use A or install the new kernel image.')
+        cap = settings['zswap']
+        mib = size(cap, ram)
+        percent = int(cap[:-1]) if cap.endswith('%') else mib * 102400 // ram
+        require(1 <= percent <= 50, 'ZSWAP must be 1..50% of MemTotal')
+        policy['zswap_pct'] = percent
+    return policy
+
+
+def describe(p):
+    disk = p['disk_mib']
+    if not p['zram_mib']:
+        cache = f"ZSWAP cache {p['zswap_pct']}% + " if 'zswap_pct' in p else ''
+        return cache + f"Disk swap {disk} MiB (priority 10), swappiness {p['swappiness']}" if disk else 'Swap off'
+    limit = f", pool limit {p['limit_mib']} MiB" if 'limit_mib' in p else ''
+    second = f' + {disk} MiB disk (priority 10)' if disk else ' only'
+    return f"LZ4 ZRAM {p['zram_mib']} MiB (priority 100){limit}{second}, swappiness {p['swappiness']}"
+
+
+def plan(policy):
+    print('Next boot   ' + describe(policy))
+    if 'limit_mib' in policy:
+        print('  Too low a pool limit can cause swap writes to fail. Default is none.')
+    if policy['disk_mib']:
+        if PARTITION.is_file():
+            print('  TF swap partition. Writes are unencrypted.')
+        else:
+            print(f'  {SWAP} (unencrypted). Keep 512 MiB free.')
+
+
+def boot_policy():
+    ram = entries(PROC / 'meminfo')['MemTotal']
+    try:
+        return resolve(load(), ram)
+    except (ValueError, OSError) as exc:
+        # Keep the original RAM-only swap even if the saved settings are corrupt.
+        print(f'Invalid settings ({exc}). Using ZRAM only. Run sudo set-memory reset.', file=sys.stderr)
+        return resolve(DEFAULTS, ram)
+
+
+def pool():
+    fields = read(ZRAM / 'mm_stat').split()
+    if len(fields) < 3 or not all(v.isdigit() for v in fields[:3]):
+        return None
+    raw, compressed, used = (int(v) / MIB for v in fields[:3])
+    backing = ZRAM / 'backing_dev'
+    backed = backing.exists() and read(backing) != 'none'
+    return raw, compressed, used, None if backed else raw - used
+
+
+def status():
+    mem = entries(PROC / 'meminfo')
+    print(f"RAM         {mem['MemTotal']/1024:.1f} MiB total, {mem['MemAvailable']/1024:.1f} MiB available")
+    print('Runtime     swappiness ' + read(PROC / 'sys/vm/swappiness') +
+          ', page-cluster ' + read(PROC / 'sys/vm/page-cluster'))
+    devices = swaps()
+    print('Active      ' + active_name(devices))
+    if supports_zswap():
+        print('ZSWAP       ' + (f"enabled, cap {read(ZSWAP / 'max_pool_percent')}%, "
+                                 f"compressor {read(ZSWAP / 'compressor')}" if cache_active() else 'disabled'))
+    if not devices:
+        print('Swap        none active')
+    for name, _, total, used, prio in devices:
+        print(f'Swap        {name}  {int(used)/1024:.1f}/{int(total)/1024:g} MiB used, priority {prio}')
+    stats = pool()
+    if stats:
+        raw, compressed, used, saved = stats
+        ratio = f' ({raw/compressed:.2f}:1)' if compressed else ''
+        print(f'ZRAM        {raw:.2f} MiB original, {compressed:.2f} compressed{ratio}, {used:.2f} pool RAM')
+        if saved is not None:
+            print(f'            {saved:+.2f} MiB estimated savings (original minus pool)')
+        else:
+            print('            Backing device active, savings not estimated')
+    for key in ('memory', 'io'):
+        for line in read(PROC / 'pressure' / key).splitlines():
+            print(f'PSI {key:7} {line}')
+    try:
+        pending = resolve(load(), mem['MemTotal'])
+    except (ValueError, OSError) as exc:
+        print(f'Next boot   Invalid settings ({exc}). ZRAM only. Run sudo set-memory reset.')
+        return
+    plan(pending)
+    if ACTIVE.is_file() and json.loads(ACTIVE.read_text()) != pending:
+        print('            Pending changes. Reboot after completing active work.')
+    elif (CONFIG.exists() or PARTITION.is_file()) and not ACTIVE.exists():
+        print('            No active policy record. Check journalctl -b -u rockpis-zram.')
+
+
+def sample():
+    vm = entries(PROC / 'vmstat')
+    mem = entries(PROC / 'meminfo')
+    data = pool()
+    pressure = []
+    for key in ('memory', 'io'):
+        lines = read(PROC / 'pressure' / key)
+        hit = re.search(r'^full .*?total=(\d+)', lines, re.M)
+        pressure.append(int(hit[1]) if hit else None)
+    return (time.monotonic(), mem['MemAvailable']/1024, data[2] if data else None,
+            vm.get('pswpin'), vm.get('pswpout'), vm.get('oom_kill'), *pressure)
+
+
+def watch(seconds):
+    status()
+    print('\nElapsed   Avail  Zpool    In/s   Out/s  MemFull  IOFull  OOM kills')
+    print('      s     MiB    MiB   KiB/s   KiB/s        %       %  per interval')
+    prev = sample()
+    start, minimum = prev[:2]
+    page = os.sysconf('SC_PAGE_SIZE') / 1024
+    while prev[0] - start < seconds:
+        time.sleep(min(2, seconds - (prev[0] - start)))
+        row = sample()
+        dt = row[0] - prev[0]
+        minimum = min(minimum, row[1])
+
+        def diff(i, scale):
+            if prev[i] is None or row[i] is None or row[i] < prev[i]:
+                return '-'
+            return f'{(row[i] - prev[i]) * scale:.2f}'
+
+        z = '-' if row[2] is None else f'{row[2]:.1f}'
+        print(f'{row[0]-start:7.0f} {row[1]:7.1f} {z:>6} {diff(3,page/dt):>7} {diff(4,page/dt):>7}'
+              f' {diff(6,0.0001/dt):>8} {diff(7,0.0001/dt):>7} {diff(5,1):>6}', flush=True)
+        prev = row
+    print(f'Minimum available RAM {minimum:.1f} MiB')
+
+
+def write_json(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode='w', delete=False) as handle:
+        tmp = Path(handle.name)
+        try:
+            json.dump(data, handle, sort_keys=True)
+            handle.write('\n')
+            os.fchmod(handle.fileno(), 0o644)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def check_file():
+    meta = STATE.lstat()
+    require(stat.S_ISDIR(meta.st_mode) and meta.st_uid == 0 and stat.S_IMODE(meta.st_mode) == 0o700,
+            'Expected a private root-owned swap directory')
+    fs = subprocess.check_output(['findmnt', '-nro', 'FSTYPE', '-T', STATE], text=True).strip()
+    require(fs == 'ext4' and meta.st_dev == Path('/').stat().st_dev, 'Swap requires the ext4 root drive')
+    if not os.path.lexists(SWAP):
+        return 0
+    f = SWAP.lstat()
+    require(stat.S_ISREG(f.st_mode) and f.st_uid == 0 and stat.S_IMODE(f.st_mode) == 0o600
+            and f.st_nlink == 1 and f.st_dev == meta.st_dev, 'Unsafe swap file')
+    signature = subprocess.check_output(['blkid', '-p', '-o', 'export', SWAP], text=True).splitlines()
+    require('TYPE=swap' in signature and 'LABEL=rockpis-swap' in signature, 'Unrecognized swap file')
+    return f.st_size
+
+
+def prepare_file(disk):
+    STATE.mkdir(mode=0o700, exist_ok=True)
+    if check_file() == disk * MIB:
+        return
+    fs = os.statvfs(STATE)
+    require(fs.f_bavail * fs.f_frsize >= (disk + 512) * MIB, 'Insufficient free space. Kept existing files')
+    with tempfile.NamedTemporaryFile(dir=STATE, delete=False) as handle:
+        tmp = Path(handle.name)
+    try:
+        subprocess.run(['dd', 'if=/dev/zero', f'of={tmp}', 'bs=1M', f'count={disk}',
+                        'conv=fsync', 'status=none'], check=True)
+        subprocess.run(['mkswap', '-L', 'rockpis-swap', tmp], check=True)
+        check_file()
+        os.replace(tmp, SWAP)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def boot(policy):
+    require(not swaps(), 'Swap already active, leaving it untouched')
+    require(not cache_active() or 'zswap_pct' in policy,
+            'ZSWAP enabled externally. Refusing to stack compression layers.')
+    if policy['zram_mib']:
+        args = ['/usr/lib/rockpis/zram', str(policy['zram_mib'])]
+        if 'limit_mib' in policy:
+            args.append(str(policy['limit_mib']))
+        subprocess.run(args, check=True)
+    if policy['disk_mib'] or policy['zram_mib']:
+        (PROC / 'sys/vm/swappiness').write_text(str(policy['swappiness']) + '\n')
+    if policy['disk_mib']:
+        if PARTITION.is_file():
+            device = runpy.run_path('/usr/lib/rockpis/grow')['managed_swap']()
+        else:
+            # Only rc8 with its original FAT layout supports a swap file.
+            require(os.path.ismount('/boot'), 'Missing dedicated swap partition record')
+            prepare_file(policy['disk_mib'])
+            device = SWAP
+        if 'zswap_pct' in policy:
+            (ZSWAP / 'max_pool_percent').write_text(str(policy['zswap_pct']) + '\n')
+            (ZSWAP / 'enabled').write_text('1\n')
+            require(cache_active(), 'Kernel did not enable ZSWAP')
+        subprocess.run(['swapon', '-p', '10', device], check=True)
+    write_json(ACTIVE, policy)
+
+
+def save(settings, preview=True):
+    policy = resolve(settings, entries(PROC / 'meminfo')['MemTotal'])
+    if preview:
+        plan(policy)
+    write_json(CONFIG, settings)
+    print('Saved for the next boot. Current swap is unchanged.')
+
+
+def active_name(devices):
+    if not devices:
+        return 'Off'
+    zram = any(row[0] == '/dev/zram0' for row in devices)
+    if zram:
+        return 'A / ZRAM + disk' if len(devices) > 1 else 'ZRAM only'
+    return 'B / ZSWAP + disk' if cache_active() else 'Disk only'
+
+
+def summary(policy):
+    zram, disk = policy['zram_mib'], policy['disk_mib']
+    if 'zswap_pct' in policy:
+        return f"B / ZSWAP {policy['zswap_pct']}% + TF {disk} MiB"
+    if zram and disk:
+        return f'A / ZRAM {zram} MiB + TF {disk} MiB'
+    if zram:
+        return f'ZRAM {zram} MiB'
+    return f'TF {disk} MiB' if disk else 'Off'
+
+
+def review(saved, draft, ram):
+    previous = resolve(saved, ram) if saved else None
+    policy = resolve(draft, ram)
+    print('\n  Saved      ' + (summary(previous) if previous else 'Invalid settings'))
+    print('  Proposed   ' + summary(policy))
+    if policy['zram_mib'] and ('limit_mib' in policy or previous and 'limit_mib' in previous):
+        cap = f"{policy['limit_mib']} MiB" if 'limit_mib' in policy else 'none'
+        print('  Pool limit ' + cap)
+    if policy['zram_mib'] or policy['disk_mib']:
+        print(f"  Swappiness {policy['swappiness']}")
+    if policy['disk_mib']:
+        print('  TF swap is unencrypted.')
+
+
+def dashboard(choices, cursor, saved, interactive):
+    mem = entries(PROC / 'meminfo')
+    devices = swaps()
+    wide = shutil.get_terminal_size().columns >= 72
+    width = 24 if wide else 10
+    if interactive:
+        print('\033[H\033[2J', end='')
+    print('  SET MEMORY   /   ROCK Pi S V1.3\n  ' + '-' * (60 if wide else 36))
+
+    def meter(label, used, total):
+        ratio = min(1, max(0, used / total)) if total else 0
+        filled = int(width * ratio)
+        bar = '#' * filled + '.' * (width - filled)
+        print(f'  {label:5} [{bar}] {used/1024:4.0f} / {total/1024:4.0f} MiB  {ratio:4.0%}')
+
+    meter('RAM', mem['MemTotal'] - mem['MemAvailable'], mem['MemTotal'])
+    meter('SWAP', sum(int(d[3]) for d in devices), sum(int(d[2]) for d in devices))
+    print('\n  Active     ' + active_name(devices))
+    if saved:
+        print('  Next boot  ' + summary(resolve(saved, mem['MemTotal'])))
+    else:
+        print('  Next boot  Invalid settings. Use R to reset.')
+    print('\n  SWAP POLICY   * Saved\n')
+    for i, (key, (mode, label, note, short)) in enumerate(choices.items()):
+        arrow = '>' if interactive and i == cursor else ' '
+        mark = '*' if saved and mode == saved['mode'] else ' '
+        print(f'  {arrow} {mark} [{key.upper()}] {label:12}' + (note if wide else short))
+    print('\n  [S] Details  [R] Reset  [?] Help  [Q] Quit')
+    if interactive:
+        print('  Up/Down + Enter   Space to refresh', flush=True)
+
+
+def menu_key():
+    """Read one terminal key, always restoring the SSH terminal before edits."""
+    fd = sys.stdin.fileno()
+    before = termios.tcgetattr(fd)
+    try:
+        tty.setcbreak(fd, termios.TCSANOW)
+        key = os.read(fd, 1)
+        if not key:
+            raise EOFError('Terminal closed')
+        if key == b'\033':
+            for _ in range(2):
+                if not select.select([fd], [], [], 0.15)[0]:
+                    return 'q'
+                key += os.read(fd, 1)
+            return {b'\033[A': 'up', b'\033[B': 'down'}.get(key, 'refresh')
+        return key.decode('ascii', errors='ignore').lower()
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, before)
+
+
+def edit_mode(settings):
+    fields = []
+    mode = settings['mode']
+    if mode in ('zram', 'hybrid'):
+        fields += [('zram', 'ZRAM logical size (auto, MiB or %)'),
+                   ('zram_limit', 'Pool RAM limit (none, MiB or %)')]
+    if mode in ('hybrid', 'zswap', 'disk') and not PARTITION.is_file():
+        fields.append(('swap', 'Disk swap file (MiB or %)'))
+    if mode == 'zswap':
+        fields.append(('zswap', 'ZSWAP cache cap (1..50% or MiB)'))
+    if mode != 'off':
+        fields.append(('swappiness', 'Swappiness (auto or 0..200)'))
+    ram = entries(PROC / 'meminfo')['MemTotal']
+    for key, label in fields:
+        while True:
+            value = input(f'{label} [{settings[key]}] > ').strip()
+            if value.lower() == 'q':
+                return False
+            trial = dict(settings, **{key: value or settings[key]})
+            try:
+                # A smaller ZRAM size can precede changing its old pool limit.
+                resolve(dict(trial, zram_limit='none') if key == 'zram' else trial, ram)
+            except ValueError as err:
+                print(err)
+                continue
+            settings[key] = trial[key]
+            break
+    return True
+
+
+def menu():
+    choices = {'1': ('zram', 'ZRAM only', 'Compress in RAM. No swap writes to TF.', 'No TF writes'),
+               '2': ('disk', 'TF only', 'Write directly to TF. No compression.', 'No compression'),
+               'a': ('hybrid', 'Hybrid', 'Use ZRAM first, then TF when full.', 'ZRAM then TF')}
+    if supports_zswap():
+        choices['b'] = ('zswap', 'ZSWAP', 'Cache TF swap in compressed RAM.', 'Cache TF swap')
+    choices['5'] = ('off', 'Off', 'Use physical RAM only.', 'No swap')
+    interactive = (sys.stdin.isatty() and sys.stdout.isatty()
+                   and os.environ.get('TERM', 'dumb') != 'dumb' and 'NO_COLOR' not in os.environ)
+    ram = entries(PROC / 'meminfo')['MemTotal']
+    try:
+        saved = load()
+        resolve(saved, ram)
+    except (OSError, ValueError) as exc:
+        print(f'Invalid settings ({exc}). Reset with R.')
+        saved = None
+    cursor = next((i for i, (mode, *_) in enumerate(choices.values())
+                   if saved and mode == saved['mode']), 0)
+    while True:
+        dashboard(choices, cursor, saved, interactive)
+        key = menu_key() if interactive else input('Choice [Q] > ').strip().lower()
+        if key in ('', 'q'):
+            return
+        if key in ('up', 'down'):
+            cursor = (cursor + (1 if key == 'down' else -1)) % len(choices)
+            continue
+        if key in ('\r', '\n'):
+            key = list(choices)[cursor]
+        if key in ('s', '?'):
+            if key == 's':
+                status()
+            else:
+                print('  A   Swap capacity = ZRAM + TF.')
+                if 'b' in choices:
+                    print('  B   Swap capacity = TF. RAM caches pages before they reach TF.')
+                print('  ZRAM size sets logical capacity. Pool limit caps RAM usage.\n'
+                      '  Higher swappiness favors swapping over reclaiming file cache.')
+                if PARTITION.is_file():
+                    print(f'  TF partition size is fixed at {read(PARTITION)} MiB.')
+            input('Press Enter to return > ')
+            continue
+        if key not in choices and key != 'r':
+            continue
+        draft = defaults() if key == 'r' else dict(saved or defaults(), mode=choices[key][0])
+        if key != 'r' and draft['mode'] != 'off':
+            print(f"\n{MODE_NAMES[draft['mode']]}    Enter keeps a value. Q cancels.")
+            if not edit_mode(draft):
+                return
+        review(saved, draft, ram)
+        if input('Type yes to save for next boot > ') == 'yes':
+            save(draft, preview=False)
+        return
+
+
+def main():
+    os.environ['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
+    os.environ['LC_ALL'] = 'C'
+    parser = argparse.ArgumentParser(description=__doc__)
+    subs = parser.add_subparsers(dest='command')
+    for name in ('status', 'reset', 'purge', 'boot'):
+        subs.add_parser(name)
+    sub = subs.add_parser('watch')
+    sub.add_argument('seconds', nargs='?', type=int, default=60)
+    for name in ('plan', 'set'):
+        sub = subs.add_parser(name)
+        sub.add_argument('--mode', choices=(*MODE_NAMES, 'A', 'a', 'B', 'b'))
+        sub.add_argument('--zram', help='auto, whole MiB or percentage of MemTotal')
+        sub.add_argument('--zram-limit', help='ZRAM pool RAM cap, default none')
+        sub.add_argument('--zswap', help='B only, cache cap as a percentage or size, default 10%%')
+        sub.add_argument('--swap', help='Legacy rc8 file size only. A partition is sized at first boot.')
+        sub.add_argument('--swappiness', help='auto or 0..200')
+    args = parser.parse_args()
+    action = args.command
+    if action is None and (not sys.stdin.isatty() or os.geteuid() != 0):
+        action = 'status'
+    if action == 'status':
+        status()
+        return
+    if action == 'watch':
+        require(1 <= args.seconds <= 86400, 'Use a duration from 1 to 86400 seconds')
+        watch(args.seconds)
+        return
+    if action != 'plan':
+        require(os.geteuid() == 0, 'Use sudo to change settings')
+        compatible = (PROC / 'device-tree/compatible').read_bytes().split(b'\0')
+        require({b'radxa,rockpis', b'rockchip,rk3308'}.issubset(compatible), 'Requires ROCK Pi S RK3308')
+        require(read(PROC / 'device-tree/model').rstrip('\0') == 'Radxa ROCK Pi S V1.3 (early, microSD)',
+                'Requires the V1.3 image device tree')
+        lock = os.open('/run/rockpis-memory.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if action is None:
+        menu()
+    elif action == 'reset':
+        save(defaults())
+    elif action == 'purge':
+        require(not PARTITION.is_file(), 'A dedicated partition cannot be purged')
+        require(load()['mode'] == 'zram' and [s[0] for s in swaps()] == ['/dev/zram0'],
+                'Select ZRAM only and reboot before removing inactive swap')
+        require(check_file(), 'No managed swap file')
+        SWAP.unlink()
+        print('Removed inactive managed swap file.')
+    elif action == 'boot':
+        boot(boot_policy())
+    else:
+        settings = load()
+        settings.update({k: v for k, v in vars(args).items() if k in DEFAULTS and v is not None})
+        mode = settings['mode'].lower()
+        settings['mode'] = {'a': 'hybrid', 'b': 'zswap'}.get(mode, mode)
+        require(args.zswap is None or settings['mode'] == 'zswap', 'Use B with --zswap')
+        require((args.zram is None and args.zram_limit is None) or settings['mode'] in ('zram', 'hybrid'),
+                'Use ZRAM or A with --zram and --zram-limit')
+        require(args.swap is None or not PARTITION.is_file(), 'Partition size is fixed at first boot')
+        require(args.swap is None or settings['mode'] in ('hybrid', 'disk', 'zswap'), 'Use A, B or disk with --swap')
+        if action == 'plan':
+            plan(resolve(settings, entries(PROC / 'meminfo')['MemTotal']))
+        else:
+            save(settings)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, OSError, EOFError, subprocess.CalledProcessError) as exc:
+        sys.exit(f'set-memory: {exc}')
+    except KeyboardInterrupt:
+        sys.exit(130)

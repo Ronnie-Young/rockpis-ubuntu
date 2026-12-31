@@ -1,46 +1,200 @@
-#!/bin/bash
-set -euo pipefail
-# Only the running, identified TF root. Never take a device argument.
-state=/var/lib/rockpis
-root_start=@ROOT_START@
-[[ ! -e $state/grown ]] || exit 0
-[[ $# == 0 ]] || exit 1
-id=$(findmnt -nro MAJ:MIN --target /)
-p=$(readlink -e "/sys/dev/block/$id")
-[[ $p =~ /ff480000\.mmc/.*/block/(mmcblk[0-9]+)/([^/]+)$ ]] || {
-    echo 'Refusing to resize an unrecognized MMC controller' >&2
-    exit 1
-}
-d=${BASH_REMATCH[1]}
-part=${BASH_REMATCH[2]}
-disk=/dev/$d
-dev=/dev/$part
-[[ $part == "$d"p2 && $(cat "$p/start") == "$root_start" && $(cat "$p/partition") == 2 ]]
-[[ $(cat "$p/../${d}p1/start") == 32768 && $(cat "$p/../${d}p1/size") == "$((root_start-32768))" ]]
-[[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
-[[ $(blkid -s UUID -o value "$dev") == '@ROOT_UUID@' ]]
-[[ $(blkid -s PARTUUID -o value "${disk}p1") == '@BOOT_PART@' ]]
-# --raw already produces flat output. util-linux rejects --list with --raw.
-types=$(lsblk -nr -o TYPE "$disk")
-[[ $(grep -cx part <<<"$types") == 2 ]] || {
-    echo 'Refusing to resize a TF with an unexpected partition count' >&2
-    exit 1
-}
-[[ $(blockdev --getss "$disk") == 512 ]]
-sectors=$(blockdev --getsz "$disk")
-if (( $(cat "$p/size") + root_start + 33 < sectors )); then
-    sgdisk -e "$disk"
-    if ! growpart --fudge 0 --update=auto "$disk" 2 > /run/rockpis-grow.log 2>&1; then
-        cat /run/rockpis-grow.log
-        grep -q '^NOCHANGE:' /run/rockpis-grow.log || exit 1
-    fi
-    partx -u -n 2 "$disk" || :
-    udevadm settle --timeout=10 || :
-fi
-[[ $(cat "$p/start") == "$root_start" ]]
-[[ $(blkid -s PARTUUID -o value "$dev") == '@ROOT_PART@' ]]
-(( $(cat "$p/size") + root_start + 2048 + 33 >= sectors )) || exit 1
-resize2fs "$dev"
-install -d -m 0755 "$state"
-touch "$state/grown"
-sync -f "$state"
+#!/usr/bin/python3 -I
+"""First boot only. Grow the running TF root and create its one tail swap partition."""
+import os
+from pathlib import Path
+import re
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import uuid
+import zlib
+
+IDS = Path('/usr/share/rockpis-hardware/ids')
+SIZE = Path('/usr/lib/rockpis/swap-mib')
+STATE = Path('/var/lib/rockpis')
+START = 32768
+ROOT_TYPE = '0fc63daf-8483-4772-8e79-3d69d8477de4'
+SWAP_TYPE = '0657fd6d-a4ab-43c4-84e5-0933c84b4f4f'
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def text(path):
+    return path.read_text().strip()
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def bounds(sectors, mib):
+    require(mib in (64, 128, 256, 512, 1024), 'Unexpected swap size')
+    limit = (sectors - 33) // 2048 * 2048
+    swap = limit - mib * 2048
+    require(swap > START, 'Card too small for swap')
+    return swap, limit
+
+
+def guid(raw):
+    return str(uuid.UUID(bytes_le=raw))
+
+
+def read_gpt(read, sectors, ids, mib):
+    """Only the original compact GPT or the exact final two-partition GPT."""
+    swap, limit = bounds(sectors, mib)
+    primary = read(512, 512)
+    alt = struct.unpack_from('<Q', primary, 32)[0]
+    require(START+33 < alt < sectors, 'Unexpected secondary header')
+    copies = []
+    for pos, other, table in ((1, alt, 2), (alt, 1, alt-32)):
+        h = read(pos*512, 512)
+        sig, rev, length, crc, _, here, there, first, last, disk, start, count, width, checksum = \
+            struct.unpack_from('<8s4I4Q16sQIII', h)
+        require((sig, rev, length, here, there, start, count, width) ==
+                (b'EFI PART', 65536, 92, pos, other, table, 128, 128), 'Unexpected GPT')
+        require(guid(disk) == ids['DISK_GUID'] and 34 <= first <= 64 and last == alt-33 and
+                zlib.crc32(h[:16]+bytes(4)+h[20:92]) == crc, 'Wrong GPT identity, extent or CRC')
+        entries = read(table*512, 16384)
+        require(len(entries) == 16384 and zlib.crc32(entries) == checksum, 'GPT table CRC mismatch')
+        copies.append((first, entries))
+    require(copies[0] == copies[1] and not any(entries[256:]), 'GPT copies differ or extra partition')
+    start, end, attr = struct.unpack_from('<QQQ', entries, 32)
+    require(guid(entries[:16]) == ROOT_TYPE and guid(entries[16:32]) == ids['ROOT_PART']
+            and start == START and start <= end <= last and attr == 4
+            and entries[56:128].decode('utf-16le').rstrip('\0') == 'rootfs', 'Unexpected root partition')
+    require(end < swap, 'Insufficient card space. Will not shrink root or reduce the requested swap.')
+    done = any(entries[128:256])
+    if done:
+        require(alt == sectors-1 and end+1 == swap and guid(entries[128:144]) == SWAP_TYPE
+                and guid(entries[144:160]) == ids['SWAP_PART']
+                and struct.unpack_from('<QQQ', entries, 160) == (swap, limit-1, 0)
+                and entries[184:256].decode('utf-16le').rstrip('\0') == 'swap', 'Unexpected tail partition')
+    else:
+        require(end == last or alt == sectors-1, 'Unexpected unallocated gap')
+    return end+1-START, done
+
+
+def partition_command(disk, sectors, ids, mib):
+    swap, limit = bounds(sectors, mib)
+    # One GPT write, preserving the root start, identity and legacy boot flag.
+    return ['sgdisk', '-e', '-a', '1', '-d', '1', '-n', f'1:{START}:{swap-1}',
+            '-c', '1:rootfs', '-t', '1:8300', '-u', '1:'+ids['ROOT_PART'], '-A', '1:set:2',
+            '-n', f'2:{swap}:{limit-1}', '-c', '2:swap', '-t', '2:8200', '-u', '2:'+ids['SWAP_PART'], str(disk)]
+
+
+def node_device(node):
+    path = Path('/dev') / node.name
+    s = path.lstat()
+    require(stat.S_ISBLK(s.st_mode) and text(node/'dev') == f'{os.major(s.st_rdev)}:{os.minor(s.st_rdev)}',
+            'Device node mismatch')
+    return path
+
+
+def inspect():
+    ids = dict(line.split('=', 1) for line in IDS.read_text().splitlines())
+    mib = int(text(SIZE))
+    require(int(ids['ROOT_START']) == START and text(Path('/proc/device-tree/model')).rstrip('\0')
+            == 'Radxa ROCK Pi S V1.3 (early, microSD)', 'Wrong board or layout')
+    dev = os.stat('/').st_dev
+    root = Path(f'/sys/dev/block/{os.major(dev)}:{os.minor(dev)}').resolve(strict=True)
+    require(re.search(r'/ff480000\.mmc/.*/block/(mmcblk[0-9]+)/\1p1$', str(root))
+            and text(root/'partition') == '1' and int(text(root/'start')) == START
+            and text(root.parent/'queue/logical_block_size') == '512', 'Not the system microSD p1')
+    disk, part = node_device(root.parent), node_device(root)
+    require(part.stat().st_rdev == dev and command('findmnt', '-nro', 'FSTYPE', '-M', '/') == 'ext4'
+            and command('blkid', '-p', '-s', 'UUID', '-o', 'value', part) == ids['ROOT_UUID'],
+            'Unexpected root filesystem')
+    sectors = int(text(root.parent/'size'))
+    with disk.open('rb', buffering=0) as stream:
+        blocks, done = read_gpt(lambda off, n: os.pread(stream.fileno(), n, off), sectors, ids, mib)
+    require(int(text(root/'size')) == blocks, 'Kernel still has old root geometry. Reboot to retry.')
+    parts = {p.parent.name for p in root.parent.glob('*/partition')}
+    require(parts == ({root.name, disk.name+'p2'} if done else {root.name}), 'Unexpected kernel partitions')
+    return ids, mib, sectors, disk, root, done
+
+
+def swap_node(ids, mib, sectors, disk, root, done):
+    require(done, 'Swap partition not created')
+    start, limit = bounds(sectors, mib)
+    swap = root.parent / (disk.name+'p2')
+    require(text(swap/'partition') == '2' and int(text(swap/'start')) == start
+            and int(text(swap/'size')) == limit-start, 'Swap geometry mismatch')
+    return node_device(swap)
+
+
+def signature(path, ids):
+    probe = subprocess.run(['blkid', '-p', '-o', 'export', path], text=True, stdout=subprocess.PIPE)
+    values = dict(line.split('=', 1) for line in probe.stdout.splitlines() if '=' in line)
+    # libblkid can report no tokens for unused space. Both GPT copies and
+    # the kernel's p2 geometry have already been checked by inspect/swap_node.
+    require(probe.returncode in (0, 2) and values.get('PART_ENTRY_UUID', ids['SWAP_PART']) == ids['SWAP_PART']
+            and values.get('PART_ENTRY_TYPE', SWAP_TYPE) == SWAP_TYPE, 'Unverified swap identity')
+    if 'TYPE' not in values:
+        require(not values.keys() & {'PTTYPE', 'PTUUID', 'LABEL', 'UUID', 'USAGE'},
+                'Refusing to overwrite existing storage metadata')
+        return False
+    require(values['TYPE'] == 'swap' and values.get('UUID') == ids['SWAP_UUID']
+            and values.get('LABEL') == 'rockpis-swap', 'Refusing to overwrite an unrelated signature')
+    return True
+
+
+def managed_swap():
+    info = inspect()
+    path = swap_node(*info)
+    require((STATE/'grown').is_file() and signature(path, info[0]), 'Swap is not initialized')
+    return path
+
+
+def commit(name, data):
+    with tempfile.NamedTemporaryFile(dir=STATE, mode='w', delete=False) as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+        tmp = handle.name
+    os.replace(tmp, STATE/name)
+    subprocess.run(['sync', '-f', STATE], check=True)
+
+
+def main():
+    require(os.geteuid() == 0 and len(sys.argv) == 1, 'Boot service only')
+    if (STATE/'grown').exists():
+        return
+    ids, mib, sectors, disk, root, done = inspect()
+    pending = STATE/'grow-pending'
+    plan = f"{ids['DISK_GUID']} {ids['ROOT_PART']} {ids['SWAP_PART']} {sectors} {mib}"
+    if pending.exists() or done:
+        require(pending.is_file() and not pending.is_symlink() and text(pending) == plan,
+                'Missing or inconsistent pending operation')
+    else:
+        commit(pending.name, plan)
+    if not done:
+        subprocess.run(partition_command(disk, sectors, ids, mib), check=True)
+        subprocess.run(['partx', '-u', '-n', '1', disk], check=False)
+        if not (root.parent/(disk.name+'p2')).exists():
+            subprocess.run(['partx', '-a', '-n', '2', disk], check=False)
+        subprocess.run(['udevadm', 'settle', '--timeout=15'], check=True)
+    info = inspect()
+    require(info[:5] == (ids, mib, sectors, disk, root), 'Unexpected device change')
+    slot = swap_node(*info)
+    subprocess.run(['resize2fs', node_device(root)], check=True)
+    if not signature(slot, ids):
+        require(not any((root.parent/slot.name/'holders').iterdir())
+                and str(slot) not in text(Path('/proc/swaps'))
+                and not command('lsblk', '-nro', 'MOUNTPOINTS', slot), 'Swap device already in use')
+        subprocess.run(['mkswap', '-U', ids['SWAP_UUID'], '-L', 'rockpis-swap', slot], check=True)
+        require(signature(slot, ids), 'Swap initialization failed')
+    commit('grown', plan)
+    pending.unlink()
+    print(f'Expanded {root.name}. Verified {slot.name} swap, {mib} MiB.')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, KeyError, struct.error, subprocess.CalledProcessError) as exc:
+        sys.exit(f'rockpis-grow: {exc}')

@@ -100,6 +100,6 @@ sudo set-hardware gadget off
 
 ## 恢复默认引脚
 
-执行 `sudo set-hardware reset` 后重启。若误配导致不能登录，断电取出测试卡，在电脑打开 FAT 启动分区，普通版删除 `rockchip/extra.dtb`，启用 SD NAND 的版本删除 `rockchip/extrasd.dtb`。保留原来的两份 rk3308 开头的 DTB 和 boot.scr。不改动原系统卡。
+执行 `sudo set-hardware reset` 后重启。若误配导致不能登录，断电取出测试卡，在 Linux 电脑挂载 ext4 根分区，普通版删除该卷下的 `boot/rockchip/extra.dtb`，启用 SD NAND 的版本删除 `boot/rockchip/extrasd.dtb`。旧 rc8 在 FAT 启动卷的 `rockchip/` 目录操作。保留原来的两份 rk3308 开头的 DTB 和 boot.scr。不改动原系统卡。
 
 工具在写入前核对板型、TF 控制器、分区和 PARTUUID，使用 fdtoverlay 离线合并，再写入可选文件，完成后恢复原挂载模式。每种存储配置独立保存。引导脚本在可选文件缺失、读取失败或 FDT 头检查失败时使用对应基础 DTB。有效但配置不适合实际接线的 DTB 仍可能阻止启动，保存期间请勿断电。重置引脚不会关闭 USB，需分别使用 gadget off 和 usbip stop。

@@ -108,11 +108,17 @@ printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > /etc/netplan/01-
 chmod 600 /etc/netplan/01-rockpis.yaml
 install -d /usr/lib/rockpis /etc/systemd/journald.conf.d /etc/systemd/system/ssh.service.d
 install -m755 provision grow zram /usr/lib/rockpis/
+install -Dm755 set-memory /usr/sbin/set-memory
+install -m755 login-info /usr/lib/rockpis/
+install -Dm644 90-rockpis.sh /etc/profile.d/90-rockpis.sh
 install -m644 rockpis-*.service /etc/systemd/system/
 printf '[Unit]\nRequires=rockpis-provision.service\nAfter=rockpis-provision.service\n' >/etc/systemd/system/ssh.service.d/rockpis.conf
 printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=8M\nRuntimeMaxFileSize=2M\nRateLimitBurst=300\n' > /etc/systemd/journald.conf.d/10-rockpis.conf
 printf 'vm.swappiness=100\nvm.page-cluster=0\nvm.dirty_writeback_centisecs=1500\n' >/etc/sysctl.d/60-rockpis.conf
-printf 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=128M 0 0\n' >> /etc/fstab
+chmod 1777 /tmp
+# Ubuntu may ship a default tmp.mount. Keep /tmp on this root even then.
+systemctl mask tmp.mount
+test "$(readlink /etc/systemd/system/tmp.mount)" = /dev/null
 cat >/etc/apt/preferences.d/rockpis-boot <<'PINS'
 Package: linux-u-boot-* u-boot-* flash-kernel linux-image-* linux-generic linux-virtual armbian-*
 Pin: version *

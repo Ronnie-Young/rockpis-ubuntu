@@ -39,10 +39,9 @@ cp scripts/check-rockpis.py configs/gateway.modules "$depot/"
 } > "$depot/gateway.required"
 cp scripts/rockpis-driver-test configs/expansion.required configs/expansion.modules "$depot/"
 touch "$depot/target"
-sed -i "s/@ROOT_PART@/$ROOT_PART/g;s/@ROOT_UUID@/$ROOT_UUID/g;s/@BOOT_PART@/$BOOT_PART/g;s/@ROOT_START@/$ROOT_START/g" "$depot/grow"
+case ${SWAP_MIB:-256} in 64|128|256|512|1024) ;; *) echo 'Invalid SWAP_MIB' >&2; exit 2 ;; esac
 cat >"$r/etc/fstab" <<EOF
 UUID=$ROOT_UUID / ext4 defaults,noatime,errors=remount-ro 0 1
-UUID=$BOOT_UUID /boot vfat ro,nofail,noexec,nodev,nosuid,umask=0077,x-systemd.device-timeout=10s 0 0
 EOF
 rm -f "$r/etc/resolv.conf"
 cp -L /etc/resolv.conf "$r/etc/resolv.conf"
@@ -52,7 +51,7 @@ if [[ $(uname -m) = x86_64 ]]; then
 fi
 # This script runs in a private mount namespace. No host block devices are passed in.
 cleanup() {
-    for path in boot dev/pts dev/shm dev/null dev/urandom dev/random dev/zero dev/tty dev proc sys run; do
+    for path in dev/pts dev/shm dev/null dev/urandom dev/random dev/zero dev/tty dev proc sys run; do
         if mountpoint -q "$r/$path"; then umount "$r/$path"; fi
     done
 }
@@ -88,9 +87,12 @@ done
 install -Dm644 "$fw_cache/LICENSES/LICENCE.rtlwifi-firmware.txt" \
     "$r/usr/share/doc/rockpis-rtl8723ds/LICENCE.rtlwifi-firmware.txt"
 target /bin/bash /tmp/rockpis-build/configure
+printf '%s\n' "${SWAP_MIB:-256}" > "$r/usr/lib/rockpis/swap-mib"
 target /usr/sbin/rockpis-gateway --help
 target /usr/sbin/rockpis-gateway-check --help
 target /usr/sbin/rockpis-check --help
+target /usr/sbin/set-memory plan
+target /usr/sbin/set-memory plan --mode hybrid --zram 256MiB
 target /usr/sbin/rockpis-gateway-test --help
 target /usr/sbin/rockpis-driver-test --help
 # Disposable host-kernel probe. The runner may lack netfilter modules. Never
@@ -160,7 +162,6 @@ cp -a --reflink=auto "$real/." "$r/"
 chmod 755 "$r"
 mount_target
 touch "$r/run/test-copy"
-mount -t tmpfs tmpfs "$r/boot"
 env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 SYSTEMD_OFFLINE=1 \
     unshare --net chroot "$r" /bin/bash /tmp/rockpis-build/test-provision | tee output/reports/ssh-tests.txt
 cleanup

@@ -23,6 +23,8 @@ rc8 已预装验收工具，直接在开发板执行 `sudo rockpis-check` 和 `s
 
 rc8 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `6720c2c37c236b91a0b7b26d6f29f8d34612ebf814eb11d58747abfcab9f53a2`。
 
+当前源码的 `rockpis-check` SHA256 为 `26f6c7ddb0a8164ea1dd6be90db4863c9fab0bfe7d288859e1ccb39c23b1b8e9`。
+
 ## 核对 CPU 名称与容量
 
 在开发板执行 `sudo rockpis-check` 即可，无需安装监控软件。以下命令可对照检查结果。
@@ -31,12 +33,17 @@ rc8 预装的 `/usr/sbin/rockpis-check` 的 SHA256 为 `6720c2c37c236b91a0b7b26d
 grep '^model name' /proc/cpuinfo
 ls -l /sys/bus/event_source/devices/armv8_cortex_a35
 cat /sys/bus/event_source/devices/armv8_cortex_a35/type
+findmnt -T /boot
+findmnt -T /tmp
 df -B1 /tmp /boot /
+set-memory status
 cat /proc/swaps
 lsblk -b -o NAME,SIZE,FSTYPE,MOUNTPOINTS
 ```
 
-新卡的 `df -B1` 应报告 `/boot` 共 67108864 字节、`/tmp` 共 134217728 字节。512 MiB 板的 `/proc/swaps` 应显示 `/dev/zram0` 的 Size 为 262144 KiB，256 MiB 板则为 131072 KiB。`lsblk` 统计原始设备，还包括 FAT 元数据和交换区头页。验收脚本同时兼容旧卡，不会按新容量检查旧布局。
+新卡的 `/boot` 和 `/tmp` 均应显示挂载点 `/`，TF 卡有 p1 ext4 和 p2 swap。旧 rc8 的 `/boot` 可用数据区为 64 MiB，`/tmp` 为 128 MiB tmpfs。使用出厂方案时，512 MiB 板的 `/proc/swaps` 应显示 `/dev/zram0` 的 Size 为 262144 KiB，256 MiB 板则为 131072 KiB。`lsblk` 统计原始设备，还包括 FAT 元数据和交换区头页。验收脚本同时兼容旧卡，不会按新容量检查旧布局。
+
+自选[内存方案](MEMORY.md)时按本次启动记录核对 ZRAM 容量和交换优先级。A 检查 ZRAM 优先级 100 和磁盘优先级 10。B 检查磁盘交换、ZSWAP 状态和缓存上限。
 
 验收通过 [perf 事件源总线](https://man7.org/linux/man-pages/man2/perf_event_open.2.html) 检查 PMU 注册。rc6 实机上的链接指向 `/sys/devices/platform/arm-pmu/armv8_cortex_a35`。旧脚本只查 `/sys/devices` 第一层，可能误报未注册。若事件源或 `type` 缺失，用 `sudo journalctl -k -b | grep -iE 'pmu|perf'` 查看日志。无需放宽 perf 权限。
 
@@ -85,6 +92,6 @@ ls -l /var/lib/rockpis/grown
 | SKIP | 未执行，例如只读模式跳过写盘，或缺少可选硬件 |
 | MANUAL | 需要观察、接线或多次重启 |
 
-退出码 0 表示已执行的项目没有 FAIL 和 WARN，1 表示有失败，2 表示有警告，3 表示目标身份不符或无法取得完整报告。新构建从 ext4 的 `/usr/lib/rockpis/boot.sha256` 读取本次打包的五项摘要，仅用于检查 FAT 与本次镜像的一致性。下载镜像仍需核对发布页的 SHA256。没有清单时使用公开 rc2 的固定摘要。不要为通过检查而修复分区、覆盖启动区或重刷旧卡。
+退出码 0 表示已执行的项目没有 FAIL 和 WARN，1 表示有失败，2 表示有警告，3 表示目标身份不符或无法取得完整报告。新构建从 ext4 的 `/usr/lib/rockpis/boot.sha256` 读取本次打包的五项摘要，用于检查 `/boot` 与本次镜像的一致性。下载镜像仍需核对发布页的 SHA256。没有清单时使用公开 rc2 的固定摘要。不要为通过检查而修复分区、覆盖启动区或重刷旧卡。
 
 最终验收还应观察冷启动 3 次、重启 5 次、拔插网线重连、Wi-Fi 实际连接、LED 实际亮灭、外接模块和 24 小时稳定性。比较重启前后的可用内存与温度。完整清单见[测试报告](TEST_REPORT.md)。

@@ -1,0 +1,55 @@
+#!/bin/sh
+# Local snapshot. No DNS, package manager, privilege escalation or waiting for links.
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+disk=$(df -Pk / 2>/dev/null | awk 'NR==2 && $2>0 {printf "%.1f/%.1f GiB free", $4/1048576, $2/1048576}')
+links=$(ip -o -4 addr show scope global 2>/dev/null | awk '
+    $2 ~ /^(end[0-9]+|eth[0-9]+|wlan[0-9]+|wl[a-z0-9]+)$/ && !seen[$2]++ {
+        split($4,ip,"/"); print $2, ip[1]
+    }')
+awk -v disk="$disk" -v links="$links" '
+function first(path,    line, ok) {
+    ok = (getline line < path)
+    close(path)
+    return ok > 0 ? line : ""
+}
+BEGIN {
+    split(first("/proc/uptime"), u)
+    split(first("/proc/loadavg"), l)
+    khz=first("/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq")
+    temp=first("/sys/class/thermal/thermal_zone0/temp")
+    printf "\n  ROCK Pi S V1.3   RK3308 Cortex-A35"
+    if (khz+0 > 0) printf "  %.0f MHz", khz/1000
+    if (temp ~ /^-?[0-9]+$/ && temp+0 > -40000 && temp+0 < 150000) printf "  %.1f C", temp/1000
+    print ""
+    if (u[1] != "") {
+        printf "  Uptime          %dd %02d:%02d", u[1]/86400, int(u[1]/3600)%24, int(u[1]/60)%60
+        if (l[1] != "") printf "   Load %s %s %s", l[1], l[2], l[3]
+        print ""
+    }
+    while ((getline < "/proc/meminfo") > 0) mem[$1]=$2
+    if (mem["MemTotal:"] && "MemAvailable:" in mem)
+        printf "  RAM             %.0f/%.0f MiB available\n", mem["MemAvailable:"]/1024, mem["MemTotal:"]/1024
+    while ((getline < "/proc/swaps") > 0) {
+        if ($1=="/dev/zram0") {zsize=$3; zused=$4}
+        else if ($3 ~ /^[0-9]+$/) {other+=$3; used+=$4}
+    }
+    printf "  ZRAM            "
+    if (zsize) {
+        printf "%.1f/%.0f MiB used", zused/1024, zsize/1024
+        if (split(first("/sys/block/zram0/mm_stat"), pool) >= 3)
+            printf "   pool %.1f MiB", pool[3]/1048576
+    } else printf "inactive"
+    if (other) printf "   other swap %.1f/%.0f MiB", used/1024, other/1024
+    print ""
+    if (disk != "") printf "  Root (/)        %s\n", disk
+    count=split(links,net,"\n")
+    for (i=1; i<=count && i<=3; i++) {
+        if (split(net[i],item)!=2) continue
+        speed=first("/sys/class/net/" item[1] "/speed")
+        printf "  %-16s%s", item[1], item[2]
+        if (speed+0 > 0) printf "   %d Mb/s", speed
+        print ""
+    }
+    print "  Tools           set-memory status    sudo rockpis-check"
+    print ""
+}'

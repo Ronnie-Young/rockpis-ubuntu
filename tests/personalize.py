@@ -10,7 +10,7 @@ with Path(sys.argv[1]).open('rb') as f:
     key=seed_offset(f, 'rock.pub')
     pwd=seed_offset(f, 'rock.pwd')
     if abs(key-pwd)<2048:
-        raise ValueError('FAT seed files overlap')
+        raise ValueError('Seed files overlap')
     print('PASS blank rock.pub and rock.pwd at',key,pwd)
 probe=secrets.token_urlsafe(18)
 if probe.encode() in password_record(probe):

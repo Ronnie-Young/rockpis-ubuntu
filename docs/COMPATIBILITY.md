@@ -17,7 +17,7 @@
 | Wi-Fi | 厂商 rtl8723ds，装有 BT 固件 | 板级配置含稳定 MAC 规则，实际模块未提取 | rtw88_8723ds 模块和 Ubuntu Realtek 固件，rc2 实机已枚举，需复测连接后 MAC |
 | 蓝牙 | 厂商加载服务 | 未核对固件文件 | UART4 H5，rc2 缺少 DS 固件，后续构建补齐 DS 固件与配置 |
 | LED | 蓝心跳、绿常亮，用户另装分灯脚本 | 板级 DTS 参考主线，用户服务未核实 | 早期保留诊断，预装 C 服务，默认蓝写绿读，支持八种预设 |
-| 分区 | GPT，FAT16 + ext4，16/128 MiB | MBR，首个 0x83 分区从 16 MiB 开始 | GPT，FAT16 从 16 MiB 开始，ext4 从 81 MiB 开始 |
+| 分区 | GPT，FAT16 + ext4，16/128 MiB | MBR，首个 0x83 分区从 16 MiB 开始 | GPT，16 MiB 起为 ext4，卡尾为 swap。rc8 采用 FAT16 + ext4 |
 | 控制台 | 早期与内核可能换口 | 配置 ttyS0，U-Boot UART0 | 保留旧早期固件，Linux ttyS0 |
 | 加载地址 | 内置 kernel 0x680000，FDT 0x1f00000 | 二进制默认 kernel 0x2080000、FDT 0x1e00000、initrd 0x6000000，环境可改写 | 显式 0x800000、0x5000000、0x6000000 |
 
@@ -42,4 +42,4 @@
 
 [Ubuntu ARM64 架构说明](https://ubuntu.com/project/docs/how-ubuntu-is-made/concepts/supported-architectures/)覆盖 ARMv8 AArch64，目标 Cortex-A35 使用 4 KiB 页，未启用面向新一代 CPU 的本机优化。读取原始 Resolute ARM64 libc6 2.43-2ubuntu2 的 ELF GNU ABI tag 为 Linux 3.7.0。它不能证明整套新系统可以运行在 4.4。[systemd 259 要求](https://github.com/systemd/systemd/blob/v259/README)把 5.4 作为最低基线。选择 [6.18 长期维护系列](https://www.kernel.org/releases.html)，核对 cgroup v2 所需控制器、BPF、seccomp、devtmpfs、udev、tmpfs、PSI、网络和 AppArmor 内核支持。主机 ARM64 chroot 仅能证明该运行器上执行情况，仍需在 Cortex-A35 上确认。
 
-优先方案 A。旧 U-Boot、miniloader 和 TF-A 无自动安全更新，脚本及 FAT 可被持有卡的人替换，启动顺序还包含 USB 和网络回退。仅在可信物理环境和受控网络使用，首测断开其它 USB 存储。定期检查 [U-Boot 安全公告](https://docs.u-boot.org/en/latest/develop/security.html)和 [TF-A 公告](https://trustedfirmware-a.readthedocs.io/en/latest/security_advisories/index.html)，本次没有对旧二进制做漏洞审计。旧 U-Boot 若无法正确移交，则在相同 DDR 下另行验证匹配的 SPL/BL31/U-Boot 组合。如果失败点已进内核，可先换同布局的 6.12.y、对应 DTB 和模块作单变量对照。不要把新旧 trust、SPL 与 miniloader 混用。
+优先方案 A。旧 U-Boot、miniloader 和 TF-A 无自动安全更新，启动脚本和内核可被持有卡的人替换，启动顺序还包含 USB 和网络回退。仅在可信物理环境和受控网络使用，首测断开其它 USB 存储。定期检查 [U-Boot 安全公告](https://docs.u-boot.org/en/latest/develop/security.html)和 [TF-A 公告](https://trustedfirmware-a.readthedocs.io/en/latest/security_advisories/index.html)，本次没有对旧二进制做漏洞审计。旧 U-Boot 若无法正确移交，则在相同 DDR 下另行验证匹配的 SPL/BL31/U-Boot 组合。如果失败点已进内核，可先换同布局的 6.12.y、对应 DTB 和模块作单变量对照。不要把新旧 trust、SPL 与 miniloader 混用。

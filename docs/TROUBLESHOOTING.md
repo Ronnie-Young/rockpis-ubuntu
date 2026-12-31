@@ -15,7 +15,7 @@
 | DDR Version、DRAM 容量或 unsupported | 记录完整字符串和内存探测，先比较 DDR 版本和板型。 |
 | Boot1、miniloader 或 SPL | 查看是否找到存储、能否读到 loader2 和 trust，区分两种链。 |
 | BL31、EL3、PSCI | 保存所有异常和入口地址，检查是否进入 U-Boot。 |
-| U-Boot | 只读查看 printenv、mmc list、bdinfo。关注脚本扫描顺序、文件加载长度和 DT 路径。不要运行 saveenv、写卡或擦除命令。 |
+| U-Boot | 只读查看 printenv、mmc list、bdinfo。新镜像应从 TF 的 ext4 p1 找到 `/boot/boot.scr`，旧 rc8 从 FAT 根目录加载。核对文件加载长度和 DT 路径。不要运行 saveenv、写卡或擦除命令。 |
 | Starting kernel 后静默 | 切回 UART0，核对 earlycon 与别名、内存、DTB、Image 头和保留区。 |
 | DT 报错或只上线一个 CPU | 核对 DTB、PSCI、时钟及电源域，保存从复位开始的原始日志。 |
 | Waiting for root、VFS、initramfs | 看 ff480000 的探测、分区 UUID 和 initramfs 的 wait-for-root，检查卡和 ext4。 |

@@ -35,4 +35,18 @@ for mem in 234496 393215 393216 497050; do
     [[ $(cat "$t/disksize") == $((expected * 1048576 + $(getconf PAGESIZE))) ]]
     [[ $(cat "$t/comp_algorithm") == lz4 ]]
 done
+echo 0 > "$t/disksize"
+: > "$t/swaps"
+sh "$t/init" 320 160
+[[ $(cat "$t/mem_limit") == $((160 * 1048576)) ]]
+[[ $(cat "$t/disksize") == $((320 * 1048576 + $(getconf PAGESIZE))) ]]
+: > "$t/swaps"
+: > "$t/trace"
+if sh "$t/init" 320 2>/dev/null; then exit 1; fi
+echo 0 > "$t/disksize"
+if sh "$t/init" 900 2>/dev/null; then exit 1; fi
+if sh "$t/init" 128 129 2>/dev/null; then exit 1; fi
+echo /dev/test > "$t/backing_dev"
+if sh "$t/init" 128 2>/dev/null; then exit 1; fi
+[[ ! -s $t/trace ]]
 echo 'PASS usable zram 128/256 MiB, swap header, LZ4 and idempotent activation'

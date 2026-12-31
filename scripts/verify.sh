@@ -7,24 +7,27 @@ img=output/$IMAGE.img
 r=work/root
 k=output/kernel
 v=$(cat "$k/release")
-fat=work/boot.fat
 root=work/root.ext4
 report=output/reports
 mkdir -p "$report"
 [[ -f $img && ! -L $img ]]
 sgdisk -v "$img" | tee "$report/gpt.txt"
 grep -q 'No problems found' "$report/gpt.txt"
-fsck.fat -vn "$fat"
 e2fsck -fn "$root"
 [[ $(blkid -p -s UUID -o value "$root") == "$ROOT_UUID" ]]
-[[ $(blkid -p -s UUID -o value "$fat") == "$BOOT_UUID" ]]
 rm -rf work/check
 mkdir work/check
 mkdir work/check/rockchip
 for file in Image boot.scr boot.cmd rock.pub rock.pwd initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb; do
-    mcopy -i "$fat" "::/$file" "work/check/$file"
+    debugfs -R "cat /boot/$file" "$root" > "work/check/$file"
+    cmp "work/check/$file" "$r/boot/$file"
 done
-if mdir -i "$fat" ::/sdnand.on &>/dev/null; then mcopy -i "$fat" ::/sdnand.on work/check/sdnand.on; fi
+if [[ -e $r/boot/sdnand.on ]]; then
+    debugfs -R 'cat /boot/sdnand.on' "$root" > work/check/sdnand.on
+    cmp work/check/sdnand.on "$r/boot/sdnand.on"
+else
+    debugfs -R 'stat /boot/sdnand.on' "$root" 2>&1 | grep 'File not found'
+fi
 python3 scripts/layout.py
 python3 tests/personalize.py "$img"
 python3 -B tests/test_board_check.py
@@ -32,10 +35,13 @@ probe_sha=$(sha256sum scripts/check-rockpis.py | cut -d ' ' -f1)
 grep -Fq "$probe_sha" docs/BOARD_CHECK.md
 bash tests/grow.sh | tee "$report/grow.txt"
 bash tests/zram.sh | tee "$report/zram.txt"
+python3 -B tests/test_memory.py
+python3 -B tests/test_storage.py
+python3 -B tests/test_login_info.py
 debugfs -R 'cat /usr/lib/rockpis/boot.sha256' "$root" > work/check/boot.sha256
 (cd work/check && sha256sum Image boot.scr initrd.img rockchip/rk3308-rock-pi-s{,-sdnand}.dtb) \
     | cmp - work/check/boot.sha256
-echo 'PASS five FAT boot files match the build manifest in ext4'
+echo 'PASS five /boot files match the build manifest on the ext4 root'
 dt=work/check/rockchip/rk3308-rock-pi-s.dtb
 cmp "$dt" "$k/rk3308-rock-pi-s.dtb"
 cmp work/check/Image "$k/Image"
@@ -98,11 +104,19 @@ for pat in '^(\./)?init$' 'scripts/local$' 'systemd-udevd$|/udevd$|/udevadm$' 'w
 done
 debugfs -R 'cat /etc/fstab' "$root" > "$report/fstab"
 grep -F "UUID=$ROOT_UUID / ext4" "$report/fstab"
-grep -F "UUID=$BOOT_UUID /boot vfat" "$report/fstab"
-grep -Fx 'tmpfs /tmp tmpfs mode=1777,nosuid,nodev,size=128M 0 0' "$report/fstab"
+[[ $(grep -vcE '^($|#)' "$report/fstab") == 1 ]]
+debugfs -R 'stat /etc/systemd/system/tmp.mount' "$root" | grep -F '/dev/null'
+debugfs -R 'stat /tmp' "$root" | grep -E 'Type: directory.*Mode: +0?1777'
+debugfs -R 'cat /usr/lib/rockpis/swap-mib' "$root" | grep -Fx "${SWAP_MIB:-256}"
 debugfs -R 'cat /usr/lib/rockpis/grow' "$root" >work/check/grow
-grep -Fx "root_start=$ROOT_START" work/check/grow
+cmp rootfs/grow work/check/grow
 debugfs -R 'cat /usr/lib/rockpis/zram' "$root" | cmp - rootfs/zram
+debugfs -R 'cat /usr/sbin/set-memory' "$root" | cmp - rootfs/set-memory
+debugfs -R 'cat /usr/lib/rockpis/login-info' "$root" | cmp - rootfs/login-info
+debugfs -R 'cat /etc/profile.d/90-rockpis.sh' "$root" | cmp - rootfs/90-rockpis.sh
+debugfs -R 'cat /etc/systemd/system/rockpis-zram.service' "$root" | cmp - rootfs/rockpis-zram.service
+test ! -e "$r/etc/rockpis-memory.json"
+test ! -e "$r/var/lib/rockpis-memory/swapfile"
 debugfs -R 'cat /usr/lib/os-release' "$root" | grep -E '^VERSION_ID="?26[.]04"?$'
 debugfs -R 'cat /var/lib/dpkg/status' "$root" > work/check/dpkg-status
 debugfs -R 'ls -p /usr/bin' "$root" > work/check/bin-list
@@ -137,6 +151,7 @@ grep -q '^permitrootlogin no$' "$report/sshd-effective.txt"
 grep -q '^PASS factory SSH password change' "$report/ssh-tests.txt"
 grep -q '^PASS password-only SSH login' "$report/ssh-tests.txt"
 grep -q '^PASS public-key SSH login' "$report/ssh-tests.txt"
+grep -q '^PASS interactive SSH board summary' "$report/ssh-tests.txt"
 debugfs -R 'cat /etc/shadow' "$root" | awk -F: '$1=="rock" && $2=="*" {ok=1} END {exit !ok}'
 grep -q 'PASS MMC' "$report/led-tests.txt"
 grep -q '^PASS preset routing' "$report/led-tests.txt"
@@ -152,7 +167,9 @@ python3 tests/hardware.py | tee "$report/hardware-tests.txt"
 test ! -e "$r/etc/rockpis-gadget"
 test ! -e "$r/etc/systemd/system/multi-user.target.wants/rockpis-usbip.service"
 test ! -e work/check/rockchip/extra.dtb
-if mdir -i "$fat" ::/rockchip/extra.dtb &>/dev/null || mdir -i "$fat" ::/rockchip/extrasd.dtb &>/dev/null; then exit 1; fi
+for name in extra extrasd; do
+    debugfs -R "stat /boot/rockchip/$name.dtb" "$root" 2>&1 | grep 'File not found'
+done
 for file in usr/sbin/set-hardware usr/lib/rockpis/hardware/{profiles,usb}.py etc/systemd/system/rockpis-{gadget,spi,usbip}.service; do
     debugfs -R "cat /$file" "$root" | cmp - "$r/$file"
 done

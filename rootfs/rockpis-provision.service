@@ -1,7 +1,6 @@
 [Unit]
 Description=Create SSH host identity and enroll the first login credentials
-Wants=boot.mount
-After=local-fs.target boot.mount sshd-keygen.service
+After=local-fs.target rockpis-grow.service sshd-keygen.service
 Before=ssh.service ssh.socket
 
 [Service]

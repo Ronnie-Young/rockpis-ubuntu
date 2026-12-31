@@ -12,16 +12,74 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import uuid
 
 OFFSET = 16777216
 SEEDS = {'rock.pub': b'ROCK    PUB', 'rock.pwd': b'ROCK    PWD'}
+
+
+def ext4_seed_offset(f, name):
+    """Read only the known compact layout. No mounts or external ext4 driver needed."""
+    def read(offset, length):
+        f.seek(OFFSET + offset)
+        data = f.read(length)
+        if len(data) != length:
+            raise ValueError('Truncated root filesystem')
+        return data
+
+    sb = read(1024, 1024)
+    if (sb[56:58] != b'\x53\xef' or struct.unpack_from('<I', sb, 24)[0] != 2
+            or str(uuid.UUID(bytes=sb[104:120])) != '3bb8c0a3-d826-4a67-b3f1-0915317fa2a8'
+            or struct.unpack_from('<I', sb, 96)[0] & 0x80):
+        raise ValueError('Expected the compact ROCK Pi S ext4 filesystem')
+    count, blocks = struct.unpack_from('<II', sb)
+    group_size = struct.unpack_from('<I', sb, 40)[0]
+    stride = struct.unpack_from('<H', sb, 88)[0]
+    if not group_size or stride != 256 or name not in SEEDS:
+        raise ValueError('Unsupported inode geometry or seed')
+
+    def locate(number, directory):
+        if not 1 <= number <= count:
+            raise ValueError('Invalid inode')
+        group, index = divmod(number-1, group_size)
+        table = struct.unpack('<I', read(4096 + 32*group + 8, 4))[0]
+        pos = table*4096 + index*stride
+        if not 0 < table or pos + stride > blocks*4096:
+            raise ValueError('Invalid inode table')
+        node = read(pos, stride)
+        mode, _, length = struct.unpack_from('<HHI', node)
+        flags = struct.unpack_from('<I', node, 32)[0]
+        magic, entries, _, depth = struct.unpack_from('<4H', node, 40)
+        logical, size, high, block = struct.unpack_from('<IHHI', node, 52)
+        if (mode != (0o40755 if directory else 0o100600) or not flags & 0x80000
+                or (magic, entries, depth, logical, size, high) != (0xf30a, 1, 0, 0, 1, 0)
+                or not 0 < block < blocks or length != (4096 if directory else 2048)):
+            raise ValueError('Unsupported seed inode, extent or permissions')
+        return block*4096
+
+    def child(directory, filename):
+        data = read(locate(directory, True), 4096)
+        pos = 0
+        while pos+8 <= len(data):
+            number, length, n = struct.unpack_from('<IHB', data, pos)
+            if length < 8+n or length % 4 or pos+length > len(data):
+                raise ValueError('Invalid directory entry')
+            if number and data[pos+8:pos+8+n] == filename:
+                return number
+            pos += length
+        raise ValueError('Missing seed path')
+
+    offset = locate(child(child(2, b'boot'), name.encode('ascii')), False)
+    if read(offset, 2048) != b' '*2047 + b'\n':
+        raise ValueError('Refusing to replace a nonblank '+name)
+    return OFFSET + offset
 
 
 def seed_offset(f, name='rock.pub'):
     f.seek(OFFSET)
     b = f.read(512)
     if b[54:62] != b'FAT16   ' or b[510:] != b'\x55\xaa':
-        raise ValueError('Expected ROCK Pi S FAT16 boot volume')
+        return ext4_seed_offset(f, name)
     sector, cluster, reserved, nfats, count = struct.unpack_from('<HBHBH', b, 11)
     spf = struct.unpack_from('<H', b, 22)[0]
     total = struct.unpack_from('<I', b, 32)[0]

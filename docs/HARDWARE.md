@@ -23,6 +23,6 @@
 
 原理图的 U4200 参考料为 XTSD01G，走 EMMC_CLK、EMMC_CMD、FLASH_D0 至 D3，属于四线 SD 接口。不能由原理图推断实物已焊、容量或兼容所有替代料。先确认实物料号，保留原存储备份。仅针对同类 SD 协议的器件使用实验选项。
 
-同一镜像内有第二份派生树。[生成脚本](../scripts/sdnand.sh)校验主线引脚组，选原有 emmc-bus4 和对应时钟、命令线，启用 4 位、非可移除、禁 MMC/SDIO 探测、禁 1.8 V。以 FAT 根目录的 `sdnand.on` 是否存在决定选择，内容无关。可在另一张测试卡上创建或移除该文件切换，无需重新编译。上电后用 `lsblk -o NAME,TYPE,SIZE,MODEL,FSTYPE,MOUNTPOINTS` 和 `readlink -f /sys/class/block/mmcblk*/device` 对照控制器。系统不会自动格式化、扩容或挂载 SD NAND。
+同一镜像内有第二份派生树。[生成脚本](../scripts/sdnand.sh)校验主线引脚组，选原有 emmc-bus4 和对应时钟、命令线，启用 4 位、非可移除、禁 MMC/SDIO 探测、禁 1.8 V。以 `/boot/sdnand.on` 是否存在决定选择（旧卡为 FAT 根目录），内容无关。可在另一张测试卡上创建或移除该文件切换，无需重新编译。上电后用 `lsblk -o NAME,TYPE,SIZE,MODEL,FSTYPE,MOUNTPOINTS` 和 `readlink -f /sys/class/block/mmcblk*/device` 对照控制器。系统不会自动格式化、扩容或挂载 SD NAND。
 
 这只解决 Linux 枚举路径。板载旧引导可能比 TF 卡优先，Linux DT 无法改变 BootROM 启动顺序。直接从 NAND 启动还需核对容量、Maskrom 恢复方式、早期加载器、卡槽优先级以及单独的根卷布局。当前镜像只按 TF 启动设计，不要向板载介质写入它。

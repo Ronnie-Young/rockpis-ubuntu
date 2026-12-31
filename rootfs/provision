@@ -20,8 +20,8 @@ if [[ -e $dest || -L $dest ]]; then
     mark_seeded
     exit 0
 fi
-if ! mountpoint -q /boot; then
-    echo 'No FAT boot volume mounted, skipping SSH enrollment.' >&2
+if [[ ! -d /boot || -L /boot || -L $key || -L $password ]]; then
+    echo 'Invalid boot directory or seed paths, skipping SSH enrollment.' >&2
     exit 0
 fi
 tmp=$(mktemp /run/rock-key.XXXXXX)
@@ -45,7 +45,7 @@ if [[ -f $password ]] && (( $(stat -c %s "$password") <= 2048 )); then
     if [[ ! $hash =~ $pattern ]]; then hash=; fi
 fi
 if [[ -z $hash && $has_key == 0 ]]; then
-    # Only the two original blank FAT clusters opt into the public first-login
+    # Only the two original blank seed files opt into the public first-login
     # password. Missing files and malformed personal credentials must fail closed.
     if ! printf '%2047s\n' '' | cmp -s - "$key" ||
        ! printf '%2047s\n' '' | cmp -s - "$password"; then

@@ -42,13 +42,22 @@ def check_board():
 def check_boot():
     check_board()
     root = Path('/sys/dev/block', capture('findmnt', '-nro', 'MAJ:MIN', '-M', '/')).resolve(strict=True)
+    ids = dict(line.split('=', 1) for line in (DATA/'ids').read_text().splitlines())
+    if ids.get('ROOT_START') == '32768':
+        if (not re.search(r'/ff480000\.mmc/.*/block/(mmcblk[0-9]+)/\1p1$', str(root))
+                or (root/'start').read_text().strip() != ids['ROOT_START']
+                or capture('blkid', '-s', 'PARTUUID', '-o', 'value', '/dev/'+root.name) != ids['ROOT_PART']
+                or capture('findmnt', '-nro', 'FSTYPE', '-M', '/') != 'ext4'
+                or BOOT.resolve() != BOOT or (BOOT/'rockchip').is_symlink()
+                or capture('findmnt', '-nro', 'TARGET', '-T', BOOT/'rockchip') != '/'):
+            raise ValueError('Expected /boot on the verified ext4 root')
+        return False
     if not re.search(r'/ff480000\.mmc/.*/block/(mmcblk[0-9]+)/\1p2$', str(root)):
         raise ValueError('Root is not on the expected TF controller')
     boot_disk = root.parent.name+'p1'
     if (capture('findmnt', '-nro', 'SOURCE', '-M', BOOT) != '/dev/'+boot_disk or
             capture('findmnt', '-nro', 'FSTYPE', '-M', BOOT) != 'vfat'):
         raise ValueError('Expected the FAT boot partition on the same TF card')
-    ids = dict(line.split('=', 1) for line in (DATA/'ids').read_text().splitlines())
     for name, key in ((root.name, 'ROOT_PART'), (boot_disk, 'BOOT_PART')):
         if capture('blkid', '-s', 'PARTUUID', '-o', 'value', '/dev/'+name) != ids[key]:
             raise ValueError('Unexpected PARTUUID on '+name)
@@ -127,7 +136,7 @@ def change(op, names):
             if ro:
                 call('mount', '-o', 'remount,ro', str(BOOT))
     print('Saved for the next boot  '+(', '.join(future) or 'board defaults'))
-    print('Reboot when ready. To recover, remove rockchip/'+custom.name+' from the FAT volume.')
+    print('Reboot when ready. Recovery path: /boot/rockchip/'+custom.name)
 
 
 def spi_bind():

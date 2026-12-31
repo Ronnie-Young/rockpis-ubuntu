@@ -1,9 +1,9 @@
 #!/bin/bash
-# Run in a disposable copy of the rootfs with a private network and temporary /boot.
+# Run in a disposable copy of the rootfs with a private network.
 set -euo pipefail
 umask 077
-mountpoint -q /boot
 [[ -e /tmp/rockpis-build/target && -f /run/test-copy ]]
+[[ -d /boot && ! -L /boot && $(stat -c %d /boot) == "$(stat -c %d /)" ]]
 [[ $(readlink /proc/1/ns/net) != "$(readlink /proc/self/ns/net)" ]]
 ip link set lo up
 p=/usr/lib/rockpis/provision
@@ -102,5 +102,11 @@ rm -f "$state"
 cp /run/probe.pub /boot/rock.pub
 openssl passwd -6 -stdin </run/pass >/boot/rock.pwd
 "$p"
-ssh "${opts[@]}" -i /run/probe -o BatchMode=yes -o IdentitiesOnly=yes -o PreferredAuthentications=publickey rock@127.0.0.1 'id -un' </dev/null | grep -Fx rock
+key_opts=("${opts[@]}" -i /run/probe -o BatchMode=yes -o IdentitiesOnly=yes -o PreferredAuthentications=publickey)
+[[ $(ssh "${key_opts[@]}" rock@127.0.0.1 'id -un' </dev/null) == rock ]]
 echo 'PASS public-key SSH login with password support enabled'
+printf 'set-memory status\nexit\n' | timeout 20 ssh -tt "${key_opts[@]:1}" rock@127.0.0.1 > /run/interactive-login
+grep -Fq 'ROCK Pi S V1.3   RK3308' /run/interactive-login
+grep -Fq 'Tools           set-memory status' /run/interactive-login
+grep -Fq 'Next boot   LZ4 ZRAM' /run/interactive-login
+echo 'PASS interactive SSH board summary and silent remote command'

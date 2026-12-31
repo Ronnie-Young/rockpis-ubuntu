@@ -11,35 +11,26 @@ layout = gpt(img, root_start=int(ids['ROOT_START']))
 require(layout['disk_guid'] == ids['DISK_GUID'], 'disk GUID')
 layout['early'] = verify_regions(img)
 with img.open('rb') as f:
-    boot = layout['boot']
-    f.seek(boot['start']*512)
-    bpb = f.read(512)
-    sector, cluster, reserved, nfats, entries = struct.unpack_from('<HBHBH', bpb, 11)
-    spf = struct.unpack_from('<H', bpb, 22)[0]
-    hidden, total = struct.unpack_from('<II', bpb, 28)
-    require(bpb[54:62] == b'FAT16   ' and (sector, cluster, nfats, entries) == (512, 4, 2, 512),
-            'FAT16 boot geometry')
-    require(hidden == boot['start'] and total == boot['end']-boot['start']+1, 'FAT16 GPT extent')
-    overhead = reserved + nfats*spf + entries*32//sector
-    require(overhead == 2048 and total-overhead == 32768*cluster, 'FAT16 usable capacity')
-    boot['data_bytes'] = (total-overhead)//cluster * cluster * sector
-    boot['metadata_bytes'] = overhead * sector
-    f.seek((boot['start'] + reserved)*sector)
-    table = f.read(spf*sector)
-    require(f.read(spf*sector) == table, 'FAT16 copies differ')
-    free = struct.unpack_from('<32768H', table, 4).count(0)
-    boot['free_bytes'] = free * cluster * sector
-    boot['used_bytes'] = boot['data_bytes'] - boot['free_bytes']
-    print(f"FAT16 /boot: {boot['used_bytes']/1048576:.2f} MiB used, "
-          f"{boot['free_bytes']/1048576:.2f} MiB free, {boot['data_bytes']/1048576:g} MiB total")
-    for key, path in [('boot','work/boot.fat'), ('rootfs','work/root.ext4')]:
-        part = layout[key]
-        require(part['partuuid'] == ids['ROOT_PART' if key=='rootfs' else 'BOOT_PART'], 'PARTUUID')
-        f.seek(part['start']*512)
-        with open(path,'rb') as p:
-            for block in iter(lambda:p.read(1048576),b''):
-                require(f.read(len(block)) == block, 'partition differs: '+key)
-        require(f.tell()==512*(part['end']+1), 'length: '+key)
+    part = layout['rootfs']
+    require(part['partuuid'] == ids['ROOT_PART'], 'root PARTUUID')
+    f.seek(part['start']*512)
+    with open('work/root.ext4','rb') as p:
+        for block in iter(lambda:p.read(1048576),b''):
+            require(f.read(len(block)) == block, 'root partition differs')
+    require(f.tell()==512*(part['end']+1), 'root length')
+    part['bytes'] = (part['end']-part['start']+1)*512
+    f.seek(part['start']*512 + 1024)
+    sb = f.read(1024)
+    blocks, _, free = struct.unpack_from('<III', sb, 4)
+    require(sb[56:58] == b'\x53\xef' and struct.unpack_from('<I', sb, 24)[0] == 2
+            and blocks * 4096 == part['bytes'], 'ext4 geometry')
+    part['allocated_bytes'] = (blocks-free)*4096
+    require(256 <= free < 512, 'unexpected extra space in packed root')
+    layout['image_bytes'] = img.stat().st_size
+    layout['swap_mib'] = int(Path('work/root/usr/lib/rockpis/swap-mib').read_text())
+    require(layout['swap_mib'] in (64,128,256,512,1024), 'invalid swap size')
+    layout['minimum_card_mib'] = (layout['image_bytes']+1048575)//1048576 + layout['swap_mib']
+    print(f"Packed ext4 {part['bytes']//1048576} MiB, first-boot swap {layout['swap_mib']} MiB")
 base = Path('work/check')
 script = (base/'boot.scr').read_bytes()
 cmd = (base/'boot.cmd').read_bytes()
@@ -47,6 +38,7 @@ magic,hcrc,_,length,_,_,crc = struct.unpack_from('>7I', script)
 require(magic==0x27051956 and zlib.crc32(script[:4]+bytes(4)+script[8:64])==hcrc, 'script header')
 require(len(script)==64+length and zlib.crc32(script[64:])==crc and script[72:72+len(cmd)]==cmd, 'script crc')
 require(cmd.decode()==Path('configs/boot.cmd').read_text().replace('@ROOT_PART@',ids['ROOT_PART']), 'boot script')
+require('systemd.swap=no' in cmd.decode().split(), 'swap must be managed by set-memory only')
 kernel=(base/'Image').read_bytes()
 text_offset, size, flags = struct.unpack_from('<QQQ', kernel, 8)
 require(kernel[56:60] == b'ARM\x64' and flags & 8 and not flags & 1 and text_offset==0, 'ARM64 Image flags')

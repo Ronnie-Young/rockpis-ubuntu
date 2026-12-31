@@ -101,7 +101,9 @@
 6. 构建 DTB（`DTC_FLAGS=-@`）、Image、模块；清除旧模块树后 `modules_install`/`depmod`，要求 `modules.dep(.bin)`、`modules.alias(.bin)`、`modules.builtin` 存在；对 `gateway.modules` + `expansion.modules` 每个模块检查 `modinfo` 文件名、目录、vermagic，并检查所有安装 `.ko` 的 vermagic，旧版本模块无法混入。
 7. 保留 System.map、DTB、USB/IP 用户空间源码、COPYING/LICENSES、三份补丁原件、编译器和 `files.sha256`/`kernel.tar`。
 
-### 5.3 工作流与产物
+### 5.3 工作流与产物（GW2 初版）
+
+以下为历史构建记录。当前入口和产物名称见[手动构建](BUILD.md#手动构建)。
 
 - 只有 `workflow_dispatch`；无 push/schedule/PR 触发，无默认发布。`kernel_only=false`、`sdnand=false`、`led_mode=io`、`release_tag` 留空是完整 TF 构建参数。
 - x86_64 `kernel` 任务与 `ubuntu-24.04-arm` `image` 任务仍分离；ARM 任务只依赖校验过的 `output/kernel.tar`（输入/文件 SHA256、补丁、GW1 原件、release、语义 diff 都为 0）。

@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 test -e /sys/block/zram0/disksize || modprobe zram num_devices=1
+if grep -q '^/dev/zram0 ' /proc/swaps; then exit 0; fi
 if [ "$(cat /sys/block/zram0/disksize)" = 0 ]; then
+    if [ -e /sys/block/zram0/backing_dev ] && [ "$(cat /sys/block/zram0/backing_dev)" != none ]; then
+        echo 'Refusing to change backed zram0' >&2
+        exit 1
+    fi
     if grep -qw lz4 /sys/block/zram0/comp_algorithm; then echo lz4 > /sys/block/zram0/comp_algorithm; fi
     # Split the 256/512 MiB variants halfway between their nominal sizes.
     # Linux reserves page zero for the swap header. Size the usable pages.
@@ -9,10 +14,21 @@ if [ "$(cat /sys/block/zram0/disksize)" = 0 ]; then
     case "$mem_kib" in ''|*[!0-9]*) exit 1 ;; esac
     swap_mib=128
     if [ "$mem_kib" -ge 393216 ]; then swap_mib=256; fi
+    if [ "$#" -ge 1 ]; then
+        case "$1" in ''|*[!0-9]*) exit 1 ;; esac
+        [ "$1" -ge 64 ] && [ "$1" -le "$((mem_kib / 1024))" ] || exit 1
+        swap_mib=$1
+    fi
     page=$(getconf PAGESIZE)
+    if [ "$#" -eq 2 ]; then
+        case "$2" in ''|*[!0-9]*) exit 1 ;; esac
+        [ "$2" -ge 16 ] && [ "$2" -le "$swap_mib" ] || exit 1
+    fi
     echo $((swap_mib * 1048576 + page)) >/sys/block/zram0/disksize
-fi
-if ! grep -q '^/dev/zram0 ' /proc/swaps; then
+    if [ "$#" -eq 2 ]; then echo $(( $2 * 1048576 )) >/sys/block/zram0/mem_limit; fi
     mkswap /dev/zram0
     swapon -p 100 /dev/zram0
+else
+    echo 'Refusing to reformat initialized zram0' >&2
+    exit 1
 fi
