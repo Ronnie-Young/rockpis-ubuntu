@@ -1,12 +1,14 @@
 # ROCK Pi S V1.3 · Ubuntu 26.04 LTS Minimal
 
-**未发布的镜像**　`/boot` 和 `/tmp` 都在 ext4 根分区内。镜像按实际内容收缩，首次开机扩展根分区并从卡尾划出独立 swap。默认先用 ZRAM，再用 256 MiB TF 交换分区。运行 [`sudo set-memory`](docs/MEMORY.md) 可切换策略。交互式 SSH 登录时显示[系统状态](docs/FIRST_BOOT.md#ssh-登录摘要)。新布局还需用备用卡验证原厂 U-Boot 读取 ext4 和首次扩容。
+**首次启动请用 rc10 或更新版本。** rc9 和 Actions #20 的根分区在扩容前没有可用空间，导致 SSH 主机密钥无法保存。详见[验证记录](docs/TEST_REPORT.md)。
 
-**rc8 通用镜像**　有线网络默认 DHCP，未预装 v2rayA、代理核心、规则库或 btop。保留 nftables、TPROXY、REDIRECT、Socket 匹配、策略路由、exFAT、WireGuard 和 [GW2 外设驱动](docs/GW2.md)。固定 IP 工具只管理有线地址。需要代理时可参考[手动安装与局域网共享](docs/GATEWAY.md)。内核向原版监控软件提供 `RK3308 Cortex-A35` 型号字段，见[板端验收](docs/BOARD_CHECK.md)。
+**分区与内存**　`/boot` 和 `/tmp` 都在 ext4 根分区内。镜像按实际内容收缩，首次开机扩展根分区并从卡尾划出独立 swap。默认先用 ZRAM，再用 256 MiB TF 交换分区。运行 [`sudo set-memory`](docs/MEMORY.md) 可切换策略。交互式 SSH 登录时显示[系统状态](docs/FIRST_BOOT.md#ssh-登录摘要)。
+
+**通用镜像**　有线网络默认 DHCP，未预装 v2rayA、代理核心、规则库或 btop。保留 nftables、TPROXY、REDIRECT、Socket 匹配、策略路由、exFAT、WireGuard 和 [GW2 外设驱动](docs/GW2.md)。固定 IP 工具只管理有线地址。需要代理时可参考[手动安装与局域网共享](docs/GATEWAY.md)。内核向原版监控软件提供 `RK3308 Cortex-A35` 型号字段，见[板端验收](docs/BOARD_CHECK.md)。
 
 面向早期 Radxa ROCK Pi S、RK3308、256/512 MiB、TF 卡启动。默认不探测未焊接的 SD NAND。只提供 ARM64 命令行系统。内核来自 Linux 6.18.70，早期引导来自 Radxa 2021-09-24 的非 v20 Focal 镜像，用户空间来自 Ubuntu Base 26.04.1 和 Canonical 签名的 ARM64 软件源。
 
-rc8 沿用内核版本号 `6.18.70-rockpis-v13-gw2`。固定 GW1 配置原文保存在 `configs/gw1.config`，增量符号见 `configs/expansion.config`；详细依据见 [配置审计](docs/CONFIG_AUDIT.md) 和 [驱动审计](docs/DRIVER_AUDIT.md)。普通镜像不包含 ftrace/BTF 诊断选项。在构建目标中选择带 +diagnostic 的选项可另附独立诊断内核。请从 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 查看预发布镜像、校验值和对应的构建记录。rc8 仍待实机验证。
+内核版本为 `6.18.70-rockpis-v13-gw2`。固定 GW1 配置原文保存在 `configs/gw1.config`，增量符号见 `configs/expansion.config`。详细依据见 [配置审计](docs/CONFIG_AUDIT.md) 和 [驱动审计](docs/DRIVER_AUDIT.md)。普通镜像不包含 ftrace/BTF 诊断选项。在构建目标中选择带 +diagnostic 的选项可另附独立诊断内核。请从 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases) 查看预发布镜像、校验值和对应的构建记录。
 
 板主确认可用的 [Radxa 下载页](https://wiki.radxa.com/RockpiS/downloads)上，Ubuntu Bionic 链接实际为 Focal。已比对该页 Debian Buster 和 Ubuntu 的两份原件，发现它们的三段引导、内核和板级 DTB 均相同。
 

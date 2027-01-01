@@ -1,6 +1,6 @@
 # 构建与复现
 
-rc8 使用 [GW2 驱动配置](GW2.md) 和本仓库的 [CPU 型号补丁](../patches/rk3308-cpuinfo-model.patch)。x86_64 任务交叉编译 Linux。ARM64 任务组装通用系统、校验 ext4 和 XZ，在隔离副本中执行[手动安装和局域网测试](GATEWAY.md)。副本用的安装包只下载到运行器临时目录，不进入镜像或构建缓存。单独运行 `./build.sh assemble` 只构建和校验镜像。完整云端测试和命令见 `build.yml`。
+镜像使用 [GW2 驱动配置](GW2.md) 和本仓库的 [CPU 型号补丁](../patches/rk3308-cpuinfo-model.patch)。x86_64 任务交叉编译 Linux。ARM64 任务组装通用系统、校验 ext4 和 XZ，在隔离副本中执行首启写入测试和[手动安装与局域网测试](GATEWAY.md)。副本用的安装包只下载到运行器临时目录，不进入镜像或构建缓存。单独运行 `./build.sh assemble` 只构建和校验镜像。完整云端测试和命令见 `build.yml`。
 
 推荐在公开仓库的 [手动工作流](../.github/workflows/build.yml) 上构建。内核和镜像任务只申请 contents 读取权限，checkout 不保留凭据。两个构建任务使用 GitHub 托管的 Ubuntu 24.04 标准运行器，编译和组装各在独立主机完成。触发方法见 [GitHub 手动运行说明](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。
 
@@ -26,9 +26,11 @@ Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 
 
 ## 镜像大小
 
-[打包脚本](../scripts/pack-root.sh) 把文件写入临时 ext4，按实际分配的块数重新打包，直到文件、日志和元数据占用稳定。给扩容前的 machine-id 和操作记录留 1 MiB，再向上对齐到整 MiB。原始镜像只含 16 MiB 引导区、实测 ext4 和盘尾 33 个 GPT 扇区。临时工作空间和空白 swap 都不随镜像发布。
+[打包脚本](../scripts/pack-root.sh) 按文件、日志和元数据的实际占用计算 ext4 大小。扣除超级块记录的保留块和 [Linux ext4 内部保留空间](https://github.com/torvalds/linux/blob/v6.18/fs/ext4/super.c#L4243-L4270) 后，给首次启动留出 8 MiB 可写空间，再向上对齐到整 MiB。这样扩容前就能保存设备身份、扩容记录和 SSH 主机密钥。原始镜像只含 16 MiB 引导区、实测 ext4 和盘尾 33 个 GPT 扇区。临时工作空间和空白 swap 都不随镜像发布。
 
-构建摘要和 `output/reports/layout.json` 给出 `rootfs.bytes`、`rootfs.allocated_bytes`、`image_bytes`、`swap_mib` 和 `minimum_card_mib`。最低容量按整 MiB 上取整，只保证能放下布局。还要给日志以外的系统写入、软件、数据库和临时文件留空间。不要用 XZ 压缩包大小估算卡容量。
+`output/reports/layout.json` 记录根分区大小、分配量和扩容前的预计可写字节数 `rootfs.first_boot_available_bytes`。验证时从完整镜像回读超级块，可写空间不足 8 MiB 会中止构建。摘要中的最低卡容量 `minimum_card_mib` 只保证能放下镜像和 swap，软件、数据库和临时文件还需另留空间。
+
+Actions 还会[挂载未扩容的 ext4 副本](../tests/packed-root.sh)，实测可用空间，写入并回读扩容记录，执行出厂初始化，再通过隔离回环接口检查 22 端口的 OpenSSH 响应。结果见 `minimal-verification/packed-root.txt`。临时密钥只存在于内存副本中。板上引导、TF 扩容和有线连接仍需实测。
 
 ## 外设与工具
 
@@ -50,7 +52,7 @@ Ubuntu Base 安装 ca-certificates 之前，使用运行器临时复制到 /run 
 
 ### 手动发布候选镜像
 
-在 main 手动运行完整构建。`release_tag` 留空只构建。填写新候选标签（如 `v26.04-rc9`）时，验证通过后将镜像发布到 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases)。SHA256 见版本说明。
+在 main 手动运行完整构建。`release_tag` 留空只构建。填写未使用的候选标签（格式为 `v26.04-rcN`，N 为正整数）时，验证通过后将镜像发布到 [Releases](https://github.com/Ronnie-Young/rockpis-ubuntu/releases)。SHA256 见版本说明。
 
 只有 release 任务申请 actions 读权限和 contents 写权限。它从本次运行取回镜像，核对提交、构建号、文件名、SHA256 和 XZ 完整性，再用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 发布到已验证的提交，确认只有一个镜像附件且[摘要](https://docs.github.com/en/rest/releases/assets)一致。发现同名标签会停止，不覆盖旧版本。若发布中断，先核对草稿、标签和附件状态再操作。GitHub 自带的 Source code 链接用于查看源码。
 

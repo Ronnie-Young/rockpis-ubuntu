@@ -61,7 +61,7 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: |
           if [[ $GITHUB_REF != refs/heads/main || ! $TARGET =~ ^image([+]diagnostic)?$ || ! $TAG =~ ^v[0-9]+[.][0-9]+([.][0-9]+)?-rc[1-9][0-9]*$ ]]; then
-            echo 'Use a new tag such as v26.04-rc9 for a full build on main.' >&2
+            echo 'Use an unused v26.04-rcN tag (N is a positive integer) for a full build on main.' >&2
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -78,6 +78,7 @@ jobs:
             python3 -B "$test"
           done
           python3 -B scripts/audit-modules.py
+          bash -n tests/packed-root.sh
           bash -n tests/manual-lan.sh
           bash -n tests/gateway-https.sh
           mkdir -p work
@@ -294,6 +295,14 @@ jobs:
           scripts/rootfs.sh fetch
       - name: Assemble and verify Ubuntu 26.04 on ARM64
         run: sudo env SDNAND="$SDNAND" LED_MODE="$LED_MODE" SWAP_MIB="$SWAP_MIB" ./build.sh assemble
+      - name: Test first-boot writes and SSH on the packed ext4 before growth
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo unshare --net --mount --propagation private --pid --fork --kill-child --mount-proc \
+            bash tests/packed-root.sh "$(readlink /proc/self/ns/net)" "$(readlink /proc/self/ns/mnt)" \
+            2>&1 | tee output/reports/packed-root.txt
+          grep -q '^PASS packed ext4 before growth' output/reports/packed-root.txt
       - name: Test a manual package install and LAN sharing in an isolated ARM64 copy
         shell: bash
         run: |
@@ -350,6 +359,7 @@ jobs:
             printf '直接用 balenaEtcher 烧录到备用 TF 卡。SD NAND=%s，LED=%s。\n\n' "$SDNAND" "$LED_MODE"
             printf 'SHA256\n\n    %s\n\n' "$DIGEST"
             jq -r '"ext4 根分区 \(.rootfs.bytes / 1048576) MiB，包含 `/boot` 和 `/tmp`。首次开机划出 \(.swap_mib) MiB swap，物理卡容量至少 \(.minimum_card_mib) MiB，另需为运行和数据留空间。"' reports/layout.json
+            echo '已在未扩容的 ext4 副本上验证扩容记录写入、SSH 初始化和 22 端口监听。详见 packed-root.txt。'
             echo '新镜像默认 ZRAM 优先，磁盘分区后备。sudo set-memory 调整策略。'
             echo '镜像已内置 LED 服务，登录后用 sudo set-leds 切换模式。'
             echo '通用镜像默认 DHCP，未预装 v2rayA 或 btop。手动安装与局域网验证见 minimal-verification 中的 manual-lan.txt 和 GATEWAY.md。'
@@ -413,7 +423,7 @@ jobs:
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           {
             printf '适用早期 Radxa ROCK Pi S V1.3（RK3308）。%s。\n\n' "$STORAGE"
-            printf 'Ubuntu 26.04.1 LTS ARM64 Minimal，Linux %s。已通过构建与静态验证，等待实机测试。\n\n' "$KERNEL"
+            printf 'Ubuntu 26.04.1 LTS ARM64 Minimal，Linux %s。已在未扩容的 ext4 副本上验证扩容记录写入和 SSH 启动，等待实机测试。\n\n' "$KERNEL"
             echo "内核在匹配的 ROCK Pi S 上提供 RK3308 Cortex-A35 型号字段，方便原版 btop 读取。保留 [180 秒固定 IP 试配回退]($repo/blob/$GITHUB_SHA/docs/GATEWAY.md)，确认地址不会改写防火墙或开启转发。"
             echo
             echo "有线网络默认 DHCP。未预装 v2rayA、代理核心、规则库或 btop。保留 nftables、TPROXY、REDIRECT、Socket 匹配、WireGuard 和 exFAT。"

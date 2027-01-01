@@ -1,5 +1,11 @@
 # 验证记录
 
+## rc9 首次启动失败
+
+[Actions #20](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/52976139192) 和 [#21（rc9）](https://github.com/Ronnie-Young/rockpis-ubuntu/actions/runs/53106070436) 的 473 MiB 根分区都有 418 个空闲块，低于 ext4 内部保留的 2421 个块。ARM64 虚拟机挂载 rc9 副本后可用空间为 0 KiB。写入扩容记录、生成 SSH 主机密钥均返回 `No space left on device`，sshd 报告 `no hostkeys available`。
+
+用 #20 原文件重新打包的本地测试版根分区为 495 MiB，扩容前可用 8632 KiB。相同测试能写入扩容记录并收到 OpenSSH 响应，板主确认这份本地镜像可以启动。后续每次构建独立检查成品，结果见 `packed-root.txt`。
+
 ## rc8 通用版验证范围
 
 本版需分别核对 XZ 内的软件清单与临时副本的局域网代理。新的 `minimal-verification` 报告内，`gateway-tests.txt` 检查无预装代理、无残留服务及配置，`manual-lan.txt` 记录另行安装后的隔离客户端测试，`runner-netns.txt` 只描述运行器内核。每次结果以对应 Actions 日志为准。实机需核对四行 CPU 型号、原版 btop 标题、TF 启动、固定地址确认后转发保持原状，以及自己安装后的面板、HTTP 和 SOCKS5。以下均为历史版本记录。

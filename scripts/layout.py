@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
+from root_space import verify as verify_root_space
 from stock import gpt, verify_regions, require, digest
 import struct
 import json
@@ -21,11 +22,7 @@ with img.open('rb') as f:
     part['bytes'] = (part['end']-part['start']+1)*512
     f.seek(part['start']*512 + 1024)
     sb = f.read(1024)
-    blocks, _, free = struct.unpack_from('<III', sb, 4)
-    require(sb[56:58] == b'\x53\xef' and struct.unpack_from('<I', sb, 24)[0] == 2
-            and blocks * 4096 == part['bytes'], 'ext4 geometry')
-    part['allocated_bytes'] = (blocks-free)*4096
-    require(256 <= free < 512, 'unexpected extra space in packed root')
+    part.update(verify_root_space(sb, part['bytes']))
     layout['image_bytes'] = img.stat().st_size
     layout['swap_mib'] = int(Path('work/root/usr/lib/rockpis/swap-mib').read_text())
     require(layout['swap_mib'] in (64,128,256,512,1024), 'invalid swap size')

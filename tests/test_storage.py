@@ -13,6 +13,9 @@ import uuid
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+import root_space
+
 loader = SourceFileLoader('grow', str(ROOT / 'rootfs/grow'))
 g = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
 loader.exec_module(g)
@@ -43,6 +46,47 @@ def fixture(done=False, extra=False, wrong=False):
         data[now*512] = h
         data[pos*512] = entries.copy()
     return data
+
+
+class RootSpace(unittest.TestCase):
+    @staticmethod
+    def superblock(blocks, reserved, free):
+        sb = bytearray(1024)
+        struct.pack_into('<III', sb, 4, blocks, reserved, free)
+        struct.pack_into('<II', sb, 24, 2, 2)
+        struct.pack_into('<H', sb, 56, 0xef53)
+        struct.pack_into('<II', sb, 96, 0x242, 0x46b)
+        return sb
+
+    def test_run_20_cannot_create_growth_record_or_ssh_keys(self):
+        # From the ext4 superblock in the failed 473 MiB image.
+        sb = self.superblock(121088, 1210, 418)
+        target, stats = root_space.measure(sb, 473 << 20)
+        self.assertEqual(stats['kernel_reserved_bytes'], 2421 * 4096)
+        self.assertEqual(stats['first_boot_available_bytes'], 0)
+        self.assertGreater(target, 473)
+        with self.assertRaisesRegex(ValueError, 'Insufficient writable space'):
+            root_space.verify(sb, 473 << 20)
+
+    def test_usable_space_after_both_reserves_and_mib_rounding(self):
+        for blocks, reserve in [(126720, 2534), (262144, 4096)]:
+            size = blocks * 4096
+            r = blocks // 100
+            minimum = r + reserve + 2048
+            for extra in (0, 255):
+                stats = root_space.verify(self.superblock(blocks, r, minimum + extra), size)
+                self.assertEqual(stats['first_boot_available_bytes'], (2048 + extra) * 4096)
+            for extra in (-1, 256):
+                with self.assertRaises(ValueError):
+                    root_space.verify(self.superblock(blocks, r, minimum + extra), size)
+
+    def test_reject_unsupported_geometry(self):
+        sb = self.superblock(121088, 1210, 7000)
+        with self.assertRaises(ValueError):
+            root_space.measure(sb, 474 << 20)
+        struct.pack_into('<I', sb, 28, 3)
+        with self.assertRaises(ValueError):
+            root_space.measure(sb, 473 << 20)
 
 
 class Storage(unittest.TestCase):
